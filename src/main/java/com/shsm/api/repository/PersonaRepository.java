@@ -19,11 +19,11 @@ public interface PersonaRepository extends JpaRepository<Persona, Long> {
 
   @Query(value = """
       SELECT EXISTS (
-        SELECT 1 FROM empleados WHERE persona_id = :personaId
+        SELECT 1 FROM funeraria.empleados WHERE persona_id = :personaId
         UNION ALL
-        SELECT 1 FROM contratos WHERE persona_id = :personaId
+        SELECT 1 FROM funeraria.contratos WHERE persona_id = :personaId
         UNION ALL
-        SELECT 1 FROM beneficiarios WHERE persona_id = :personaId
+        SELECT 1 FROM funeraria.beneficiarios WHERE persona_id = :personaId
       )
       """, nativeQuery = true)
   boolean tieneReferenciasDeNegocio(@Param("personaId") Long personaId);
