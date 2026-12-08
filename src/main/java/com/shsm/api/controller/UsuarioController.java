@@ -31,4 +31,10 @@ public class UsuarioController {
         usuarioService.darDeBaja(id);
         return ResponseEntity.noContent().build();
     }
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> eliminarPermanentemente(@PathVariable Long id) {
+        usuarioService.eliminarPermanentemente(id);
+        return ResponseEntity.noContent().build();
+    }
 }

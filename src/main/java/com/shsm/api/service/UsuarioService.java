@@ -7,4 +7,5 @@ import org.springframework.data.domain.Pageable;
 public interface UsuarioService {
     Page<UsuarioResponse> listar(String q, Pageable pageable);
     void darDeBaja(Long id);
+    void eliminarPermanentemente(Long id);
 }

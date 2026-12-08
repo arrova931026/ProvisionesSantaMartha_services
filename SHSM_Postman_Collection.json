@@ -1504,6 +1504,18 @@
           }
         },
         {
+          "name": "DELETE Eliminar Usuario Permanentemente",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["usuarios", "{{usuario_id}}"]
+            },
+            "description": "**ADMIN.** Elimina físicamente la cuenta y su persona, libera username/CURP/correo y borra sus documentos asociados. No procede si la persona tiene contratos, beneficiarios o está asociada a un empleado; en ese caso conserva el historial y responde 400. Los pagos y la auditoría se conservan desvinculando al usuario. Respuesta exitosa: `204 No Content`."
+          }
+        },
+        {
           "name": "DELETE Dar de Baja Usuario",
           "request": {
             "method": "DELETE",

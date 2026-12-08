@@ -16,6 +16,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByPersonaId(Long personaId);
 
     boolean existsByUsername(String username);
+  boolean existsByPersonaIdAndIdNot(Long personaId, Long id);
 
     /**
      * Retorna únicamente socios con rol CLIENTE activos (no dados de baja),

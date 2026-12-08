@@ -4,6 +4,7 @@ import com.shsm.api.entity.Pago;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -53,4 +54,7 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
             """)
     long countBetween(@Param("inicio") OffsetDateTime inicio,
                       @Param("fin") OffsetDateTime fin);
+        @Modifying
+        @Query("UPDATE Pago p SET p.registradoPor = null WHERE p.registradoPor.id = :usuarioId")
+        int desvincularRegistrador(@Param("usuarioId") Long usuarioId);
 }
