@@ -7,6 +7,7 @@ import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.shsm.api.entity.Beneficiario;
 import com.shsm.api.entity.Contrato;
+import com.shsm.api.entity.MascotaContrato;
 import com.shsm.api.entity.Persona;
 import com.shsm.api.exception.ResourceNotFoundException;
 import com.shsm.api.repository.BeneficiarioRepository;
@@ -24,7 +25,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -129,10 +129,8 @@ public class DocxContratoService {
             valores.addAll(List.of(nombreCompleto(p).toUpperCase(), dinero(enganche), dinero(precio.subtract(enganche)),
                     String.valueOf(cuotas), dinero(c.getMensualidadPactada()),
                     String.valueOf(fecha.getDayOfMonth()), MESES[fecha.getMonthValue() - 1],
-                    String.valueOf(fecha.getYear()), nombreCompleto(p).toUpperCase(),
-                    nvl(m.getNombre()), nvl(m.getEspecie()), nvl(m.getRaza()),
-                    m.getPeso() != null ? m.getPeso().stripTrailingZeros().toPlainString() + " kg" : "",
-                    nvl(m.getColorCaracteristicas())));
+                    String.valueOf(fecha.getYear()), nombreCompleto(p).toUpperCase()));
+                valores.addAll(datosMascota(m));
         } else if ("MUTUALISTA_MASCOTAS".equals(c.getPlan().getTipoPlan())) {
             template = TEMPLATE_MUTUALISTA_MASCOTAS;
             DateTimeFormatter df = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -140,10 +138,8 @@ public class DocxContratoService {
             var m = c.getMascota();
             valores.addAll(List.of(nombreCompleto(p).toUpperCase(), fecha.format(df), fin.format(df),
                     String.valueOf(fecha.getDayOfMonth()), MESES[fecha.getMonthValue() - 1],
-                    String.valueOf(fecha.getYear()), nombreCompleto(p).toUpperCase(),
-                    nvl(m.getNombre()), nvl(m.getEspecie()), nvl(m.getRaza()),
-                    m.getPeso() != null ? m.getPeso().stripTrailingZeros().toPlainString() + " kg" : "",
-                    nvl(m.getColorCaracteristicas())));
+                    String.valueOf(fecha.getYear()), nombreCompleto(p).toUpperCase()));
+                valores.addAll(datosMascota(m));
         } else {
             template = TEMPLATE_MUTUALISTA;
             valores.add(nombreCompleto(p).toUpperCase());
@@ -237,6 +233,16 @@ public class DocxContratoService {
         return v == null ? "" : v;
     }
 
+    private static List<String> datosMascota(MascotaContrato mascota) {
+        if (mascota == null) return List.of("", "", "", "", "");
+        return List.of(
+                nvl(mascota.getNombre()),
+                nvl(mascota.getEspecie()),
+                nvl(mascota.getRaza()),
+                mascota.getPeso() != null ? mascota.getPeso().stripTrailingZeros().toPlainString() + " kg" : "",
+                nvl(mascota.getColorCaracteristicas()));
+    }
+
     private static String dinero(BigDecimal v) {
         return String.format(java.util.Locale.US, "%,.2f", v.setScale(2, java.math.RoundingMode.HALF_UP));
     }
@@ -303,7 +309,11 @@ public class DocxContratoService {
             m.appendReplacement(sb, Matcher.quoteReplacement(marcado));
         }
         m.appendTail(sb);
-        String res = negritas(sb.toString());
+        String nombreTitular = valores.isEmpty() ? "" : valores.get(0);
+        String bloqueTitular = nombreTitular.isBlank()
+            ? "CLIENTE TITULAR DEL CONTRATO"
+            : "CLIENTE TITULAR DEL CONTRATO: " + INI + escapar(nombreTitular) + FIN;
+        String res = negritas(sb.toString().replace("CLIENTE TITULAR DEL CONTRATO", bloqueTitular));
         res = QR_RUNS.matcher(res).replaceAll(Matcher.quoteReplacement(conQr ? dibujoQr() : ""));
         if (conQr && res.contains("name=\"QR video consentimiento\"")) {
             // El QR sustituye la línea de firma
