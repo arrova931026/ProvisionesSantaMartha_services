@@ -11,6 +11,7 @@ import com.shsm.api.exception.BusinessException;
 import com.shsm.api.exception.ResourceNotFoundException;
 import com.shsm.api.repository.CatalogoArticuloRepository;
 import com.shsm.api.repository.PlanFunerarioRepository;
+import com.shsm.api.service.ContratoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ public class TarifaController {
 
     private final PlanFunerarioRepository planRepository;
     private final CatalogoArticuloRepository articuloRepository;
+    private final ContratoService contratoService;
 
     // ── Mutualista ──────────────────────────────────────────────────────────
 
@@ -159,7 +161,12 @@ public class TarifaController {
             plan.actualizarCondicionesMutualistaMascotas();
             plan.getArticulos().clear();
         }
-        return ResponseEntity.ok(PlanFunerarioResponse.from(planRepository.save(plan)));
+        PlanFunerario guardado = planRepository.save(plan);
+        boolean incrementoNuevo = Boolean.TRUE.equals(guardado.getIncrementoPorcentualAnual());
+        if ("HUMANOS".equals(guardado.getTipoPlan())) {
+            contratoService.sincronizarIncrementoPorcentualAnual(guardado.getId(), incrementoNuevo);
+        }
+        return ResponseEntity.ok(PlanFunerarioResponse.from(guardado));
     }
 
     private BigDecimal calcularMensualidadHumano(BigDecimal precioBase, Short duracionMeses, boolean incrementoActivo) {

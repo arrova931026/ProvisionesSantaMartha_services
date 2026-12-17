@@ -20,6 +20,7 @@ public interface ContratoService {
     void eliminarBeneficiario(Long contratoId, Long beneficiarioId);
     ContratoResponse actualizarEstado(Long id, String estadoClave);
     void cancelar(Long id);
+    void sincronizarIncrementoPorcentualAnual(Long planId, boolean habilitado);
     /** Valida que la persona cumpla los requisitos de edad para contratar. */
     void validarElegibilidadEdad(Long personaId);
 }

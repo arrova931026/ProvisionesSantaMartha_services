@@ -23,9 +23,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.Period;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -133,8 +135,20 @@ public class ContratoServiceImpl implements ContratoService {
         contrato.setFechaInicio(req.fechaInicio());
         contrato.setFechaVencimiento(req.fechaInicio()
                 .plusMonths(plan.getDuracionMeses()));
-        contrato.setPrecioContratado(mutualistaMascotas ? plan.getPrecioTotal() : req.precioContratado());
-        contrato.setMensualidadPactada(mutualistaMascotas ? plan.getMensualidad() : req.mensualidadPactada());
+        BigDecimal precioContratado = mutualistaMascotas ? plan.getPrecioTotal() : req.precioContratado();
+        BigDecimal mensualidadPactada = mutualistaMascotas ? plan.getMensualidad() : req.mensualidadPactada();
+        if ("HUMANOS".equals(plan.getTipoPlan()) && Boolean.TRUE.equals(plan.getIncrementoPorcentualAnual())) {
+            int porcentaje = porcentajeIncrementoAnual(plan.getDuracionMeses());
+            BigDecimal factor = factorIncremento(porcentaje);
+            precioContratado = plan.getPrecioTotal().multiply(factor).setScale(2, java.math.RoundingMode.HALF_UP);
+            mensualidadPactada = precioContratado.divide(
+                BigDecimal.valueOf(Math.max(1, plan.getDuracionMeses())), 2, java.math.RoundingMode.HALF_UP);
+        }
+        contrato.setPrecioContratado(precioContratado);
+        contrato.setMensualidadPactada(mensualidadPactada);
+        contrato.setIncrementoPorcentualAplicado((short) (
+            "HUMANOS".equals(plan.getTipoPlan()) && Boolean.TRUE.equals(plan.getIncrementoPorcentualAnual())
+                ? porcentajeIncrementoAnual(plan.getDuracionMeses()) : 0));
         contrato.setFrecuenciaPago(frecuenciaPago);
         contrato.setNotas(req.notas());
         contrato.setNumeroContrato(generarNumeroContrato());
@@ -323,6 +337,42 @@ public class ContratoServiceImpl implements ContratoService {
 
     @Override
     @Transactional
+    public void sincronizarIncrementoPorcentualAnual(Long planId, boolean habilitado) {
+        for (Contrato contrato : contratoRepository.findVigentesByPlanId(planId)) {
+            if (!"HUMANOS".equals(contrato.getPlan().getTipoPlan())) continue;
+
+            long meses = contrato.getFechaInicio() != null && contrato.getFechaVencimiento() != null
+                    ? ChronoUnit.MONTHS.between(contrato.getFechaInicio(), contrato.getFechaVencimiento())
+                    : contrato.getPlan().getDuracionMeses();
+            short porcentajeNuevo = (short) (habilitado ? porcentajeIncrementoAnual((int) meses) : 0);
+            short porcentajeAnterior = contrato.getIncrementoPorcentualAplicado() != null
+                    ? contrato.getIncrementoPorcentualAplicado() : 0;
+            if (porcentajeNuevo == porcentajeAnterior) continue;
+
+            BigDecimal factorAnterior = factorIncremento(porcentajeAnterior);
+            BigDecimal factorNuevo = factorIncremento(porcentajeNuevo);
+            BigDecimal precioBase = contrato.getPrecioContratado()
+                    .divide(factorAnterior, 8, java.math.RoundingMode.HALF_UP);
+            BigDecimal mensualidadBase = contrato.getMensualidadPactada()
+                    .divide(factorAnterior, 8, java.math.RoundingMode.HALF_UP);
+
+            BigDecimal nuevoPrecio = precioBase.multiply(factorNuevo).setScale(2, java.math.RoundingMode.HALF_UP);
+            BigDecimal nuevaMensualidad = mensualidadBase.multiply(factorNuevo)
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+            contrato.setPrecioContratado(nuevoPrecio);
+            contrato.setMensualidadPactada(nuevaMensualidad);
+            contrato.setIncrementoPorcentualAplicado(porcentajeNuevo);
+            contratoRepository.save(contrato);
+
+            List<CobroProgramado> cobros = cobroProgramadoRepository
+                    .findByContratoIdOrderByNumeroMensualidad(contrato.getId());
+            cobros.forEach(cobro -> cobro.setMonto(nuevaMensualidad));
+            cobroProgramadoRepository.saveAll(cobros);
+        }
+    }
+
+    @Override
+    @Transactional
     public void cancelar(Long id) {
         actualizarEstado(id, "CANCELADO");
         Contrato contrato = findById(id);
@@ -379,6 +429,16 @@ public class ContratoServiceImpl implements ContratoService {
     }
 
     private boolean isBlank(String s) { return s == null || s.isBlank(); }
+
+    private int porcentajeIncrementoAnual(int meses) {
+        int bloques = Math.max(0, meses) / 12;
+        return bloques > 0 ? 10 + (bloques - 1) * 5 : 0;
+    }
+
+    private BigDecimal factorIncremento(int porcentaje) {
+        return BigDecimal.ONE.add(BigDecimal.valueOf(porcentaje)
+                .divide(BigDecimal.valueOf(100), 8, java.math.RoundingMode.HALF_UP));
+    }
 
     private void generarCobros(Contrato contrato, int meses) {
         EstadoPago pendiente = estadoPagoRepository.findByClave("PENDIENTE")

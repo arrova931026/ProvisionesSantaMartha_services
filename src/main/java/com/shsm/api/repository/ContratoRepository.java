@@ -16,6 +16,16 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
 
     List<Contrato> findByPersonaIdAndActivoTrue(Long personaId);
 
+    @Query("""
+            SELECT c FROM Contrato c
+            JOIN FETCH c.plan
+            WHERE c.plan.id = :planId
+              AND c.activo = true
+              AND c.deletedAt IS NULL
+              AND c.estado.clave = 'VIGENTE'
+            """)
+    List<Contrato> findVigentesByPlanId(@Param("planId") Long planId);
+
     boolean existsByIdAndPersonaId(Long id, Long personaId);
 
     @Query("""
