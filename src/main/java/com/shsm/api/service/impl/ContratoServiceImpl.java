@@ -168,10 +168,20 @@ public class ContratoServiceImpl implements ContratoService {
                     + "\" permite máximo " + maximo + " beneficiario(s).");
         }
 
+        boolean previsionMascotas = "MASCOTAS".equals(contrato.getPlan().getTipoPlan());
+        if (previsionMascotas) {
+            if (isBlank(req.nombre()) || isBlank(req.raza()) || isBlank(req.caracteristicas())
+                    || req.peso() == null || req.peso().signum() <= 0
+                    || req.edad() == null || req.edad() < 0
+                    || isBlank(req.fotoUrl())) {
+                throw new BusinessException("Complete nombre, características, foto, peso, raza y edad de cada mascota beneficiaria.");
+            }
+        }
+
         // Crear la persona del beneficiario
         Persona personaBenef = new Persona();
         personaBenef.setNombre(req.nombre());
-        personaBenef.setApPaterno(req.apPaterno());
+        personaBenef.setApPaterno(previsionMascotas ? "Mascota" : req.apPaterno());
         personaBenef.setApMaterno(req.apMaterno());
         personaBenef.setTelefono(req.telefono());
         personaBenef.setCorreo(req.correo());
@@ -183,8 +193,18 @@ public class ContratoServiceImpl implements ContratoService {
         Beneficiario benef = new Beneficiario();
         benef.setContrato(contrato);
         benef.setPersona(savedPersona);
-        benef.setPorcentajeCobertura(req.porcentajeCobertura());
+        benef.setPorcentajeCobertura(previsionMascotas
+                ? java.math.BigDecimal.valueOf(100)
+                : req.porcentajeCobertura());
         benef.setEsTitular(false);
+
+        if (previsionMascotas) {
+            benef.setMascotaCaracteristicas(req.caracteristicas());
+            benef.setMascotaFotoUrl(req.fotoUrl());
+            benef.setMascotaPeso(req.peso());
+            benef.setMascotaRaza(req.raza());
+            benef.setMascotaEdad(req.edad());
+        }
 
         if (req.parentescoId() != null) {
             Parentesco parentesco = parentescoRepository.findById(req.parentescoId())
@@ -215,9 +235,18 @@ public class ContratoServiceImpl implements ContratoService {
                 .filter(b -> b.getContrato().getId().equals(contratoId) && Boolean.TRUE.equals(b.getActivo()))
                 .orElseThrow(() -> new ResourceNotFoundException("Beneficiario", beneficiarioId));
 
+        boolean previsionMascotas = "MASCOTAS".equals(benef.getContrato().getPlan().getTipoPlan());
+        if (previsionMascotas) {
+            if (isBlank(req.nombre()) || isBlank(req.raza()) || isBlank(req.caracteristicas())
+                    || req.peso() == null || req.peso().signum() <= 0
+                    || req.edad() == null || req.edad() < 0) {
+                throw new BusinessException("Complete nombre, características, peso, raza y edad de la mascota.");
+            }
+        }
+
         Persona persona = benef.getPersona();
         persona.setNombre(req.nombre());
-        persona.setApPaterno(req.apPaterno());
+        persona.setApPaterno(previsionMascotas ? "Mascota" : req.apPaterno());
         persona.setApMaterno(req.apMaterno());
         if (req.telefono() != null) persona.setTelefono(req.telefono());
         if (req.correo()   != null) persona.setCorreo(req.correo());
@@ -226,7 +255,19 @@ public class ContratoServiceImpl implements ContratoService {
         }
         personaRepository.save(persona);
 
-        benef.setPorcentajeCobertura(req.porcentajeCobertura());
+        benef.setPorcentajeCobertura(previsionMascotas
+                ? java.math.BigDecimal.valueOf(100)
+                : req.porcentajeCobertura());
+
+        if (previsionMascotas) {
+            benef.setMascotaCaracteristicas(req.caracteristicas());
+            benef.setMascotaPeso(req.peso());
+            benef.setMascotaRaza(req.raza());
+            benef.setMascotaEdad(req.edad());
+            if (req.fotoUrl() != null && !req.fotoUrl().isBlank()) {
+                benef.setMascotaFotoUrl(req.fotoUrl());
+            }
+        }
 
         if (req.parentescoId() != null) {
             Parentesco parentesco = parentescoRepository.findById(req.parentescoId())

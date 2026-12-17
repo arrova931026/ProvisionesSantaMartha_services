@@ -17,7 +17,12 @@ public record BeneficiarioResponse(
         String parentesco,
         Long parentescoId,
         BigDecimal porcentajeCobertura,
-        Boolean esTitular
+        Boolean esTitular,
+        String caracteristicas,
+        String fotoUrl,
+        BigDecimal peso,
+        String raza,
+        Integer edad
 ) {
     public static BeneficiarioResponse from(Beneficiario b) {
         String nombre = b.getPersona().getNombre() + " " + b.getPersona().getApPaterno()
@@ -35,7 +40,12 @@ public record BeneficiarioResponse(
                 b.getParentesco() != null ? b.getParentesco().getNombre() : null,
                 b.getParentesco() != null ? b.getParentesco().getId() : null,
                 b.getPorcentajeCobertura(),
-                b.getEsTitular()
+                b.getEsTitular(),
+                b.getMascotaCaracteristicas(),
+                b.getMascotaFotoUrl(),
+                b.getMascotaPeso(),
+                b.getMascotaRaza(),
+                b.getMascotaEdad()
         );
     }
 }

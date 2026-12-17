@@ -35,6 +35,23 @@ public record PlanTarifaRequest(
         @DecimalMin(value = "0.00", message = "No puede ser negativo")
         BigDecimal porcentajeExtraMascota,
 
+        /** Activa el incremento automático anual para planes de HUMANOS. */
+        Boolean incrementoPorcentualAnual,
+
         /** IDs de artículos del catálogo incluidos en el plan (opcional). */
         List<Long> articuloIds
-) {}
+) {
+    public PlanTarifaRequest(
+            String nombre,
+            String descripcion,
+            BigDecimal precioTotal,
+            BigDecimal mensualidad,
+            Short duracionMeses,
+            Short numeroBeneficiarios,
+            BigDecimal porcentajeExtraMascota,
+            List<Long> articuloIds
+    ) {
+        this(nombre, descripcion, precioTotal, mensualidad, duracionMeses,
+                numeroBeneficiarios, porcentajeExtraMascota, false, articuloIds);
+    }
+}

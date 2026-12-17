@@ -64,6 +64,9 @@ public class PlanFunerario extends BaseEntity {
     @Column(name = "porcentaje_extra_mascota", nullable = false, precision = 5, scale = 2)
     private BigDecimal porcentajeExtraMascota = BigDecimal.ZERO;
 
+    @Column(name = "incremento_porcentual_anual", nullable = false)
+    private Boolean incrementoPorcentualAnual = false;
+
     @JsonIgnore
     @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PlanArticulo> articulos = new ArrayList<>();

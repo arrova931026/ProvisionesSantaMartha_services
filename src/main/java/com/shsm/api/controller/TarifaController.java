@@ -97,6 +97,11 @@ public class TarifaController {
         plan.setNumeroBeneficiarios(request.numeroBeneficiarios());
         plan.setPorcentajeExtraMascota(request.porcentajeExtraMascota() != null
                 ? request.porcentajeExtraMascota() : java.math.BigDecimal.ZERO);
+        plan.setIncrementoPorcentualAnual(Boolean.TRUE.equals(request.incrementoPorcentualAnual())
+                && "HUMANOS".equals(tipoNorm));
+        if ("HUMANOS".equals(tipoNorm)) {
+            plan.setMensualidad(calcularMensualidadHumano(request.precioTotal(), request.duracionMeses(), plan.getIncrementoPorcentualAnual()));
+        }
 
         asignarArticulos(plan, request.articuloIds());
 
@@ -135,6 +140,10 @@ public class TarifaController {
         if (request.porcentajeExtraMascota() != null) {
             plan.setPorcentajeExtraMascota(request.porcentajeExtraMascota());
         }
+        if ("HUMANOS".equals(plan.getTipoPlan())) {
+            plan.setIncrementoPorcentualAnual(Boolean.TRUE.equals(request.incrementoPorcentualAnual()));
+            plan.setMensualidad(calcularMensualidadHumano(request.precioTotal(), request.duracionMeses(), plan.getIncrementoPorcentualAnual()));
+        }
 
         if (request.articuloIds() != null) {
             plan.getArticulos().clear();
@@ -151,6 +160,19 @@ public class TarifaController {
             plan.getArticulos().clear();
         }
         return ResponseEntity.ok(PlanFunerarioResponse.from(planRepository.save(plan)));
+    }
+
+    private BigDecimal calcularMensualidadHumano(BigDecimal precioBase, Short duracionMeses, boolean incrementoActivo) {
+        int meses = duracionMeses == null ? 12 : Math.max(1, duracionMeses.intValue());
+        BigDecimal precioFinal = precioBase;
+        if (incrementoActivo) {
+            int bloques = meses / 12;
+            if (bloques > 0) {
+                BigDecimal porcentaje = BigDecimal.valueOf(10L + (bloques - 1L) * 5L);
+                precioFinal = precioBase.multiply(BigDecimal.ONE.add(porcentaje.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)));
+            }
+        }
+        return precioFinal.divide(BigDecimal.valueOf(meses), 2, RoundingMode.HALF_UP);
     }
 
     /** Desactiva (soft delete) un plan. */

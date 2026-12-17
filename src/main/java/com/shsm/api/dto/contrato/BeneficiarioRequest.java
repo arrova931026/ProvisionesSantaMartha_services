@@ -5,10 +5,8 @@ import java.math.BigDecimal;
 
 public record BeneficiarioRequest(
 
-        @NotBlank(message = "El nombre del beneficiario es requerido")
         String nombre,
 
-        @NotBlank(message = "El apellido paterno del beneficiario es requerido")
         String apPaterno,
 
         String apMaterno,
@@ -21,11 +19,29 @@ public record BeneficiarioRequest(
         @Email(message = "Correo inválido")
         String correo,
 
-        @NotNull(message = "El parentesco es requerido")
         Long parentescoId,
 
-        @NotNull(message = "El porcentaje de cobertura es requerido")
         @DecimalMin(value = "0.01", message = "El porcentaje debe ser mayor a 0")
         @DecimalMax(value = "100.00", message = "El porcentaje no puede superar 100")
-        BigDecimal porcentajeCobertura
-) {}
+        BigDecimal porcentajeCobertura,
+
+        String caracteristicas,
+        String fotoUrl,
+        BigDecimal peso,
+        String raza,
+        Integer edad
+) {
+    public BeneficiarioRequest(
+            String nombre,
+            String apPaterno,
+            String apMaterno,
+            String fechaNacimiento,
+            String telefono,
+            String correo,
+            Long parentescoId,
+            BigDecimal porcentajeCobertura
+    ) {
+        this(nombre, apPaterno, apMaterno, fechaNacimiento, telefono, correo,
+                parentescoId, porcentajeCobertura, null, null, null, null, null);
+    }
+}
