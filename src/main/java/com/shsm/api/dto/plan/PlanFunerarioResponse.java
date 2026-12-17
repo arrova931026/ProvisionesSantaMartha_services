@@ -15,6 +15,7 @@ public record PlanFunerarioResponse(
         Short duracionMeses,
         Short numeroBeneficiarios,
         BigDecimal porcentajeExtraMascota,
+        Boolean incrementoPorcentualAnual,
         Boolean activo,
         List<ArticuloIncluido> articulosIncluidos,
         BigDecimal aportacionDiaria,
@@ -30,7 +31,7 @@ public record PlanFunerarioResponse(
         return new PlanFunerarioResponse(
                 plan.getId(), plan.getNombre(), plan.getDescripcion(), plan.getTipoPlan(),
                 plan.getPrecioTotal(), plan.getMensualidad(), plan.getDuracionMeses(),
-                plan.getNumeroBeneficiarios(), plan.getPorcentajeExtraMascota(), plan.getActivo(), incluidos,
+                plan.getNumeroBeneficiarios(), plan.getPorcentajeExtraMascota(), plan.getIncrementoPorcentualAnual(), plan.getActivo(), incluidos,
                 plan.getAportacionDiaria(), plan.getCondiciones());
     }
 
