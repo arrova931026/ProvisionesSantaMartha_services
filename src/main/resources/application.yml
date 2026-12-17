@@ -66,7 +66,7 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS}                   # 24 h
     refresh-expiration-ms: ${JWT_REFRESH_MS}               # 7 d
   cors:
-    allowed-origins: ${CORS_ORIGINS}
+    allowed-origins: "${CORS_ORIGINS:http://localhost:4200,http://127.0.0.1:4200,http://192.168.0.104:4200}"
   profile-pictures-dir: ${PROFILE_PICTURES_DIR:profile_pictures}
   docs-dir: ${DOCS_DIR:docs}
   frontend-url: ${FRONTEND_URL}

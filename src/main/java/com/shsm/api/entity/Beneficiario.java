@@ -30,4 +30,19 @@ public class Beneficiario extends BaseEntity {
 
     @Column(name = "es_titular", nullable = false)
     private Boolean esTitular = false;
+
+    @Column(name = "mascota_caracteristicas", columnDefinition = "TEXT")
+    private String mascotaCaracteristicas;
+
+    @Column(name = "mascota_foto_url", length = 500)
+    private String mascotaFotoUrl;
+
+    @Column(name = "mascota_peso", precision = 10, scale = 3)
+    private BigDecimal mascotaPeso;
+
+    @Column(name = "mascota_raza", length = 150)
+    private String mascotaRaza;
+
+    @Column(name = "mascota_edad")
+    private Integer mascotaEdad;
 }

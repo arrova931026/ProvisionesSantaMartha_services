@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/catalogos/**").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/profile_pictures/**").permitAll()
+                        .requestMatchers("/docs/**").permitAll()
                         .requestMatchers("/documentos/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/contratos/*/video-consentimiento").permitAll()
                         .requestMatchers("/contratos/**").authenticated()

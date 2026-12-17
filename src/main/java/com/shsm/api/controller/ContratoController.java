@@ -17,6 +17,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.IOException;
+import java.util.UUID;
 
 import com.shsm.api.repository.ContratoRepository;
 import com.shsm.api.service.LocalFileStorageService;
@@ -64,6 +67,22 @@ public class ContratoController {
     @PreAuthorize("@acceso.puedeVerContrato(#id)")
     public ResponseEntity<List<BeneficiarioResponse>> listarBeneficiarios(@PathVariable Long id) {
         return ResponseEntity.ok(contratoService.listarBeneficiariosDeContrato(id));
+    }
+
+    @PostMapping(value = "/{id}/beneficiarios/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@acceso.puedeVerContrato(#id)")
+    public ResponseEntity<Map<String, String>> subirFotoBeneficiarioMascota(
+            @PathVariable Long id,
+            @RequestParam("foto") MultipartFile foto) throws IOException {
+        String original = foto.getOriginalFilename() != null
+                ? foto.getOriginalFilename().toLowerCase() : "";
+        if (!original.endsWith(".jpg") && !original.endsWith(".jpeg") && !original.endsWith(".png")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Solo se permiten archivos JPG, JPEG y PNG."));
+        }
+        String ext = original.endsWith(".png") ? "png" : "jpg";
+        String relativePath = id + "/beneficiarios/mascota-" + UUID.randomUUID() + "." + ext;
+        String url = storageService.storeDocument(foto.getInputStream(), relativePath);
+        return ResponseEntity.ok(Map.of("url", url));
     }
 
     @PostMapping("/{id}/beneficiarios")
