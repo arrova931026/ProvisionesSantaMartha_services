@@ -1,5 +1,6 @@
 package com.shsm.api.controller;
 
+import com.shsm.api.dto.notificacion.NotificacionResponse;
 import com.shsm.api.dto.notificacion.WhatsAppPreferenceRequest;
 import com.shsm.api.entity.Notificacion;
 import com.shsm.api.exception.ResourceNotFoundException;
@@ -47,17 +48,18 @@ public class NotificacionController {
         return ResponseEntity.ok(java.util.Map.of("habilitada", request.habilitada()));
     }
 
-    @GetMapping
-    public ResponseEntity<Page<Notificacion>> listar(
-            @AuthenticationPrincipal UserDetails userDetails,
-            @PageableDefault(size = 20) Pageable pageable) {
+        @GetMapping
+        public ResponseEntity<Page<NotificacionResponse>> listar(
+                        @AuthenticationPrincipal UserDetails userDetails,
+                        @PageableDefault(size = 20) Pageable pageable) {
 
         Long usuarioId = usuarioRepository.findByUsername(userDetails.getUsername())
                 .map(u -> u.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
         return ResponseEntity.ok(
-                notificacionRepository.findByUsuarioIdOrderByCreatedAtDesc(usuarioId, pageable));
+                notificacionRepository.findByUsuarioIdOrderByCreatedAtDesc(usuarioId, pageable)
+                        .map(NotificacionResponse::from));
     }
 
     @GetMapping("/no-leidas")
