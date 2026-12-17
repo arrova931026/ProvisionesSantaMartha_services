@@ -43,6 +43,7 @@ public class ContratoServiceImpl implements ContratoService {
     private final CobroProgramadoRepository cobroProgramadoRepository;
     private final BeneficiarioRepository beneficiarioRepository;
     private final ParentescoRepository parentescoRepository;
+    private final NotificacionRepository notificacionRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -313,7 +314,11 @@ public class ContratoServiceImpl implements ContratoService {
         EstadoContrato estado = estadoContratoRepository.findByClave(estadoClave)
                 .orElseThrow(() -> new BusinessException("Estado inválido: " + estadoClave));
         contrato.setEstado(estado);
-        return ContratoResponse.from(contratoRepository.save(contrato));
+        Contrato actualizado = contratoRepository.save(contrato);
+        if (!"VIGENTE".equals(estado.getClave())) {
+            notificacionRepository.eliminarAvisosPagoPorContrato(id);
+        }
+        return ContratoResponse.from(actualizado);
     }
 
     @Override

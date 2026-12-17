@@ -48,15 +48,16 @@ public class NotificacionController {
         return ResponseEntity.ok(java.util.Map.of("habilitada", request.habilitada()));
     }
 
-        @GetMapping
-        public ResponseEntity<Page<NotificacionResponse>> listar(
-                        @AuthenticationPrincipal UserDetails userDetails,
-                        @PageableDefault(size = 20) Pageable pageable) {
+    @GetMapping
+    public ResponseEntity<Page<NotificacionResponse>> listar(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PageableDefault(size = 20) Pageable pageable) {
 
         Long usuarioId = usuarioRepository.findByUsername(userDetails.getUsername())
                 .map(u -> u.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
+        notificacionRepository.eliminarAvisosPagoSinContratoVigente(usuarioId);
         return ResponseEntity.ok(
                 notificacionRepository.findByUsuarioIdOrderByCreatedAtDesc(usuarioId, pageable)
                         .map(NotificacionResponse::from));
@@ -70,6 +71,7 @@ public class NotificacionController {
                 .map(u -> u.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
+        notificacionRepository.eliminarAvisosPagoSinContratoVigente(usuarioId);
         return ResponseEntity.ok(notificacionRepository.countByUsuarioIdAndLeidaFalse(usuarioId));
     }
 
