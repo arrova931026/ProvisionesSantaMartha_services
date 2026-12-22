@@ -75,6 +75,17 @@ app:
     client-id: ${GOOGLE_CLIENT_ID}
   mail:
     from: ${MAIL_FROM}
+  ocr:
+    ine:
+      language: ${INE_OCR_LANGUAGE:spa}
+      tessdata-path: ${TESSDATA_PATH:/usr/share/tesseract-ocr/5/tessdata}
+      max-file-bytes: ${INE_OCR_MAX_FILE_BYTES:8388608}
+      max-pixels: ${INE_OCR_MAX_PIXELS:24000000}
+      minimum-width: ${INE_OCR_MIN_WIDTH:700}
+      minimum-height: ${INE_OCR_MIN_HEIGHT:350}
+      minimum-blur-score: ${INE_OCR_MIN_BLUR_SCORE:24.0}
+      minimum-classification-confidence: ${INE_OCR_MIN_CLASSIFICATION_CONFIDENCE:65}
+      max-concurrent: ${INE_OCR_MAX_CONCURRENT:1}
   whatsapp:
     enabled: ${WHATSAPP_ENABLED:false}
     graph-api-version: ${WHATSAPP_GRAPH_API_VERSION:v23.0}

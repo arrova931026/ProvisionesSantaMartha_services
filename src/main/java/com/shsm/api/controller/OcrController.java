@@ -1,7 +1,10 @@
 package com.shsm.api.controller;
 
+import com.shsm.api.dto.ocr.IneScanResponse;
 import com.shsm.api.service.GeminiOcrService;
+import com.shsm.api.service.IneOcrService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,6 +19,14 @@ import java.util.Map;
 public class OcrController {
 
     private final GeminiOcrService geminiOcrService;
+    private final IneOcrService ineOcrService;
+
+        @PostMapping(value = "/personas/{personaId}/ine/scan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<IneScanResponse> escanearAnversoINE(
+            @RequestParam("ineFrente") MultipartFile ineFrente,
+            @PathVariable Long personaId) {
+        return ResponseEntity.ok(ineOcrService.process(ineFrente, personaId));
+    }
 
     /**
      * Recibe hasta 3 imágenes (INE frente, INE reverso, Acta Fiscal),

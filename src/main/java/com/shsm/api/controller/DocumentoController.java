@@ -9,6 +9,7 @@ import com.shsm.api.repository.DocumentoRepository;
 import com.shsm.api.repository.PersonaRepository;
 import com.shsm.api.repository.TipoDocumentoRepository;
 import com.shsm.api.service.LocalFileStorageService;
+import com.shsm.api.service.IneOcrService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ public class DocumentoController {
     private final PersonaRepository        personaRepository;
     private final TipoDocumentoRepository  tipoDocumentoRepository;
     private final LocalFileStorageService  fileStorageService;
+    private final IneOcrService            ineOcrService;
 
     private static final Set<String> TIPOS_REQUERIDOS = Set.of("INE", "CURP", "COMPROBANTE_DOM", "ACTA_NAC", "RFC");
     private static final Set<String> MIME_PERMITIDOS = Set.of(
@@ -41,7 +43,8 @@ public class DocumentoController {
     public ResponseEntity<Map<String, Object>> subir(
             @PathVariable Long personaId,
             @RequestParam String clave,
-            @RequestParam("archivo") MultipartFile archivo) throws IOException {
+            @RequestParam("archivo") MultipartFile archivo,
+            @RequestParam(required = false) String scanToken) throws IOException {
 
         Persona persona = personaRepository.findById(personaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Persona", personaId));
@@ -53,6 +56,12 @@ public class DocumentoController {
         if (mime == null || !MIME_PERMITIDOS.contains(mime.toLowerCase())) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Formato no permitido. Use JPG, PNG, WEBP o PDF."));
+        }
+
+        if ("INE".equalsIgnoreCase(clave)
+            && !ineOcrService.consumeApprovedImage(personaId, scanToken, archivo)) {
+            return ResponseEntity.unprocessableEntity()
+                .body(Map.of("error", "La credencial no tiene una clasificación aprobada. Vuelve a escanearla."));
         }
 
         String ext = resolverExtension(mime, archivo.getOriginalFilename());
