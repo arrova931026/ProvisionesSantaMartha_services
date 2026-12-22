@@ -6,6 +6,7 @@ import com.shsm.api.service.IneOcrService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -22,6 +23,7 @@ public class OcrController {
     private final IneOcrService ineOcrService;
 
         @PostMapping(value = "/personas/{personaId}/ine/scan", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+        @PreAuthorize("@acceso.puedeVerPersona(#personaId)")
     public ResponseEntity<IneScanResponse> escanearAnversoINE(
             @RequestParam("ineFrente") MultipartFile ineFrente,
             @PathVariable Long personaId) {

@@ -17,7 +17,7 @@ class IneTesseractEngineIntegrationTest {
     @Test
     void leeTextoEnEspanolDeImagenSintetica() throws TesseractException {
         String tessdataPath = System.getenv().getOrDefault("TESSDATA_PATH",
-                "/usr/share/tesseract-ocr/5/tessdata");
+            "/usr/share/tesseract-ocr/4.00/tessdata");
         IneTesseractEngine engine = new IneTesseractEngine("spa", tessdataPath);
         BufferedImage image = new BufferedImage(1600, 900, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();

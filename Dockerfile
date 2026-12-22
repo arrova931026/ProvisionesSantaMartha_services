@@ -17,11 +17,12 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libreoffice-writer fontconfig fonts-liberation fonts-noto-core \
-        tesseract-ocr tesseract-ocr-spa libtesseract5 liblept5 libgomp1 \
+        tesseract-ocr tesseract-ocr-spa libgomp1 \
     && fc-cache -f \
     && rm -rf /var/lib/apt/lists/*
 
-ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/5/tessdata
+ENV TESSDATA_PREFIX=/usr/share/tesseract-ocr/4.00/tessdata \
+    TESSDATA_PATH=/usr/share/tesseract-ocr/4.00/tessdata
 
 # URL pública de la API (se usa en el QR del video de consentimiento), p. ej. https://tu-dominio/api
 ENV PUBLIC_API_URL=""

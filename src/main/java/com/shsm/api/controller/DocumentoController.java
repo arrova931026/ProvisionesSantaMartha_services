@@ -13,6 +13,7 @@ import com.shsm.api.service.IneOcrService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,6 +41,7 @@ public class DocumentoController {
 
     /** Subir o reemplazar un documento para una persona. */
     @PostMapping("/persona/{personaId}")
+    @PreAuthorize("@acceso.puedeVerPersona(#personaId)")
     public ResponseEntity<Map<String, Object>> subir(
             @PathVariable Long personaId,
             @RequestParam String clave,

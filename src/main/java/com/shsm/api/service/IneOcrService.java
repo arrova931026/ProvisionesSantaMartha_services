@@ -2,6 +2,8 @@ package com.shsm.api.service;
 
 import com.shsm.api.dto.ocr.IneScanResponse;
 import com.shsm.api.dto.ocr.IneScanStatus;
+import com.shsm.api.entity.IneScanApproval;
+import com.shsm.api.repository.IneScanApprovalRepository;
 import com.shsm.api.service.ocr.IneOcrText;
 import net.sourceforge.tess4j.TesseractException;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,9 +19,9 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Iterator;
-import java.util.UUID;
 import java.time.Instant;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.HexFormat;
+import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
 @Service
@@ -27,17 +29,18 @@ public class IneOcrService {
 
     private final IneTesseractEngine tesseractEngine;
     private final IneDocumentValidationService validationService;
+    private final IneScanApprovalRepository approvalRepository;
     private final long maxFileBytes;
     private final long maxPixels;
     private final int minimumWidth;
     private final int minimumHeight;
     private final double minimumBlurScore;
     private final Semaphore processingSlots;
-    private final ConcurrentHashMap<String, ApprovedScan> approvedScans = new ConcurrentHashMap<>();
 
     public IneOcrService(
             IneTesseractEngine tesseractEngine,
             IneDocumentValidationService validationService,
+            IneScanApprovalRepository approvalRepository,
             @Value("${app.ocr.ine.max-file-bytes:8388608}") long maxFileBytes,
             @Value("${app.ocr.ine.max-pixels:24000000}") long maxPixels,
             @Value("${app.ocr.ine.minimum-width:700}") int minimumWidth,
@@ -46,16 +49,13 @@ public class IneOcrService {
             @Value("${app.ocr.ine.max-concurrent:1}") int maxConcurrent) {
         this.tesseractEngine = tesseractEngine;
         this.validationService = validationService;
+        this.approvalRepository = approvalRepository;
         this.maxFileBytes = maxFileBytes;
         this.maxPixels = maxPixels;
         this.minimumWidth = minimumWidth;
         this.minimumHeight = minimumHeight;
         this.minimumBlurScore = minimumBlurScore;
         this.processingSlots = new Semaphore(Math.max(1, maxConcurrent));
-    }
-
-    public IneScanResponse process(MultipartFile file) {
-        return process(file, 1L);
     }
 
     public IneScanResponse process(MultipartFile file, Long personaId) {
@@ -84,7 +84,7 @@ public class IneOcrService {
                 return IneScanResponse.status(IneScanStatus.PROCESSING_ERROR, 0,
                         "Formato no compatible. Envía una imagen JPG o PNG.");
             }
-            BufferedImage image = readBoundedImage(imageBytes);
+            BufferedImage image = readBoundedImage(imageBytes, contentType);
             if (image == null) {
                 return IneScanResponse.status(IneScanStatus.PROCESSING_ERROR, 0,
                         "No se pudo leer la imagen. Intenta seleccionar otra fotografía.");
@@ -101,7 +101,7 @@ public class IneOcrService {
             IneOcrText ocr = tesseractEngine.recognize(image);
             IneScanResponse result = validationService.classifyAndExtract(ocr);
             if (result.status() == IneScanStatus.VALID_INE || result.status() == IneScanStatus.INCOMPLETE_DATA) {
-                String token = issueApproval(personaId, digest(imageBytes));
+                String token = issueApproval(personaId, hexDigest(imageBytes));
                 return result.withScanToken(token);
             }
             return result;
@@ -115,42 +115,42 @@ public class IneOcrService {
 
     public boolean consumeApprovedImage(Long personaId, String token, MultipartFile file) throws IOException {
         if (personaId == null || token == null || token.isBlank() || file == null || file.isEmpty()) return false;
-        ApprovedScan approval = approvedScans.remove(token);
-        if (approval == null || approval.expiresAt().isBefore(Instant.now())
-                || !approval.personaId().equals(personaId)) return false;
-        return MessageDigest.isEqual(approval.imageDigest(), digest(file.getBytes()));
+        String imageHash = hexDigest(file.getBytes());
+        return approvalRepository.consumeIfValid(hexDigest(token.getBytes()), personaId, imageHash, Instant.now()) == 1;
     }
 
-    private String issueApproval(Long personaId, byte[] imageDigest) {
+    private String issueApproval(Long personaId, String imageDigest) {
         Instant now = Instant.now();
-        approvedScans.entrySet().removeIf(entry -> entry.getValue().expiresAt().isBefore(now));
-        if (approvedScans.size() >= 256) {
-            approvedScans.entrySet().stream()
-                    .min(java.util.Comparator.comparing(entry -> entry.getValue().expiresAt()))
-                    .ifPresent(entry -> approvedScans.remove(entry.getKey()));
-        }
+        approvalRepository.deleteExpiredOrConsumed(now);
         String token = UUID.randomUUID().toString();
-        approvedScans.put(token, new ApprovedScan(personaId, imageDigest, now.plusSeconds(300)));
+        IneScanApproval approval = new IneScanApproval();
+        approval.setTokenHash(hexDigest(token.getBytes()));
+        approval.setPersonaId(personaId);
+        approval.setImageSha256(imageDigest);
+        approval.setExpiresAt(now.plusSeconds(300));
+        approvalRepository.save(approval);
         return token;
     }
 
-    private byte[] digest(byte[] imageBytes) {
+    private String hexDigest(byte[] value) {
         try {
-            return MessageDigest.getInstance("SHA-256").digest(imageBytes);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
     }
 
-    private record ApprovedScan(Long personaId, byte[] imageDigest, Instant expiresAt) {}
-
-    private BufferedImage readBoundedImage(byte[] bytes) throws IOException {
+    private BufferedImage readBoundedImage(byte[] bytes, String contentType) throws IOException {
         try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             if (stream == null) return null;
             Iterator<ImageReader> readers = ImageIO.getImageReaders(stream);
             if (!readers.hasNext()) return null;
             ImageReader reader = readers.next();
             try {
+                String format = reader.getFormatName().toLowerCase(java.util.Locale.ROOT);
+                boolean jpeg = format.equals("jpeg") || format.equals("jpg");
+                if ((contentType.equalsIgnoreCase("image/jpeg") && !jpeg)
+                        || (contentType.equalsIgnoreCase("image/png") && !format.equals("png"))) return null;
                 reader.setInput(stream, true, true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);

@@ -78,7 +78,7 @@ app:
   ocr:
     ine:
       language: ${INE_OCR_LANGUAGE:spa}
-      tessdata-path: ${TESSDATA_PATH:/usr/share/tesseract-ocr/5/tessdata}
+      tessdata-path: ${TESSDATA_PATH:${TESSDATA_PREFIX:/usr/share/tesseract-ocr/4.00/tessdata}}
       max-file-bytes: ${INE_OCR_MAX_FILE_BYTES:8388608}
       max-pixels: ${INE_OCR_MAX_PIXELS:24000000}
       minimum-width: ${INE_OCR_MIN_WIDTH:700}

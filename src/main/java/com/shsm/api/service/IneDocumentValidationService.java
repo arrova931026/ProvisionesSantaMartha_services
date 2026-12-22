@@ -26,7 +26,7 @@ public class IneDocumentValidationService {
             "\\b[A-Z][AEIOUX][A-Z]{2}\\d{6}[HM][A-Z]{2}[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9]\\d\\b");
     private static final Pattern ELECTOR_KEY_PATTERN = Pattern.compile("\\b[A-Z]{6}\\d{8}[HM]\\b");
     private static final Pattern DATE_PATTERN = Pattern.compile("\\b(?:\\d{2}[/-]\\d{2}[/-]\\d{4}|\\d{4}-\\d{2}-\\d{2})\\b");
-        private static final java.util.Set<String> CURP_STATE_CODES = java.util.Set.of(
+    private static final java.util.Set<String> CURP_STATE_CODES = java.util.Set.of(
             "AS", "BC", "BS", "CC", "CL", "CM", "CS", "CH", "DF", "DG", "GT", "GR",
             "HG", "JC", "MC", "MN", "MS", "NT", "NL", "OC", "PL", "QT", "QR", "SP",
             "SL", "SR", "TC", "TS", "TL", "VZ", "YN", "ZS", "NE");
@@ -141,7 +141,7 @@ public class IneDocumentValidationService {
     }
 
     private double relativeVerticalPosition(IneOcrText ocr, IneOcrWord target) {
-        int minimumY = ocr.words().stream().mapToInt(IneOcrWord::y).min().orElse(target.y());
+        int minimumY = ocr.words().stream().mapToInt(word -> word.y()).min().orElse(target.y());
         int maximumY = ocr.words().stream().mapToInt(word -> word.y() + Math.max(word.height(), 1))
                 .max().orElse(target.y() + 1);
         int span = Math.max(1, maximumY - minimumY);
@@ -159,7 +159,7 @@ public class IneDocumentValidationService {
 
     private String valueAfterLabel(List<IneOcrWord> words, String... labels) {
         List<IneOcrWord> sorted = words.stream().sorted(java.util.Comparator
-                .comparingInt(IneOcrWord::y).thenComparingInt(IneOcrWord::x)).toList();
+            .comparingInt((IneOcrWord word) -> word.y()).thenComparingInt(word -> word.x())).toList();
         for (int index = 0; index < sorted.size(); index++) {
             String token = normalize(sorted.get(index).text());
             if (java.util.Arrays.stream(labels).noneMatch(label -> token.equals(label) || token.startsWith(label + ":"))) {
@@ -185,7 +185,7 @@ public class IneDocumentValidationService {
 
     private LocalDate extractBirthDate(List<IneOcrWord> words, String normalizedText) {
         List<IneOcrWord> sorted = words.stream().sorted(java.util.Comparator
-                .comparingInt(IneOcrWord::y).thenComparingInt(IneOcrWord::x)).toList();
+            .comparingInt((IneOcrWord word) -> word.y()).thenComparingInt(word -> word.x())).toList();
         StringBuilder text = new StringBuilder();
         boolean afterBirthLabel = false;
         for (IneOcrWord word : sorted) {
@@ -246,19 +246,19 @@ public class IneDocumentValidationService {
         return Map.copyOf(values);
     }
 
-        private int confidenceForValue(IneOcrText ocr, String value) {
+    private int confidenceForValue(IneOcrText ocr, String value) {
         if (isBlank(value)) return 0;
         List<String> targetWords = List.of(normalize(value).split(" "));
         List<Integer> confidences = targetWords.stream()
             .map(target -> ocr.words().stream()
                 .filter(word -> normalize(word.text()).equals(target))
-                .mapToInt(IneOcrWord::confidence)
+            .mapToInt(word -> word.confidence())
                 .max().orElse(-1))
             .filter(confidence -> confidence >= 0)
             .toList();
         return confidences.isEmpty() ? 0 : (int) Math.round(confidences.stream()
-            .mapToInt(Integer::intValue).average().orElse(0));
-        }
+        .mapToInt(confidence -> confidence.intValue()).average().orElse(0));
+    }
 
     private String normalize(String value) {
         return Normalizer.normalize(value == null ? "" : value, Normalizer.Form.NFD)
