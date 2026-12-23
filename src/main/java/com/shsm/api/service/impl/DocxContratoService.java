@@ -26,6 +26,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -35,6 +36,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
@@ -59,6 +63,7 @@ public class DocxContratoService {
     private static final String QR_REL_ID = "rIdQrVideo";
     private static final String QR_MEDIA = "word/media/qr_video.png";
     private static final int QR_EMU = 900000; // 2.5 cm
+    private static final long MAX_PDF_CACHE_BYTES = 32L * 1024 * 1024;
 
     private static final String RPR = "(?:<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>)?";
     private static final Pattern CAMPO = Pattern.compile(
@@ -88,6 +93,10 @@ public class DocxContratoService {
     private final ContratoRepository contratoRepository;
     private final BeneficiarioRepository beneficiarioRepository;
     private final LocalFileStorageService storage;
+    private final Object pdfCacheLock = new Object();
+    private final LinkedHashMap<String, byte[]> pdfCache = new LinkedHashMap<>(16, 0.75f, true);
+    private final Map<String, Object> pdfGenerationLocks = new ConcurrentHashMap<>();
+    private long pdfCacheBytes;
 
     @Value("${app.jwt.secret}")
     private String secret;
@@ -172,6 +181,26 @@ public class DocxContratoService {
     /** Genera el contrato y lo convierte a PDF con LibreOffice. */
     public byte[] generarPdf(Long contratoId) {
         byte[] docx = generar(contratoId);
+        String cacheKey = hashDocumento(docx);
+        byte[] cachedPdf = obtenerPdfCacheado(cacheKey);
+        if (cachedPdf != null) return cachedPdf;
+
+        Object generationLock = pdfGenerationLocks.computeIfAbsent(cacheKey, ignored -> new Object());
+        try {
+            synchronized (generationLock) {
+                cachedPdf = obtenerPdfCacheado(cacheKey);
+                if (cachedPdf != null) return cachedPdf;
+
+                byte[] pdf = convertirAPdf(docx);
+                guardarPdfCacheado(cacheKey, pdf);
+                return pdf;
+            }
+        } finally {
+            pdfGenerationLocks.remove(cacheKey, generationLock);
+        }
+    }
+
+    private byte[] convertirAPdf(byte[] docx) {
         try {
             Path dir = Files.createTempDirectory("contrato");
             try {
@@ -201,6 +230,49 @@ public class DocxContratoService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
+        }
+    }
+
+    private String hashDocumento(byte[] docx) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(docx))) {
+                ZipEntry entry;
+                byte[] buffer = new byte[8192];
+                while ((entry = zip.getNextEntry()) != null) {
+                    digest.update(entry.getName().getBytes(StandardCharsets.UTF_8));
+                    digest.update((byte) 0);
+                    int bytesRead;
+                    while ((bytesRead = zip.read(buffer)) != -1) {
+                        digest.update(buffer, 0, bytesRead);
+                    }
+                    digest.update((byte) 0);
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException | IOException e) {
+            throw new IllegalStateException("SHA-256 no está disponible", e);
+        }
+    }
+
+    private byte[] obtenerPdfCacheado(String cacheKey) {
+        synchronized (pdfCacheLock) {
+            return pdfCache.get(cacheKey);
+        }
+    }
+
+    private void guardarPdfCacheado(String cacheKey, byte[] pdf) {
+        if (pdf.length > MAX_PDF_CACHE_BYTES) return;
+        synchronized (pdfCacheLock) {
+            byte[] anterior = pdfCache.put(cacheKey, pdf);
+            if (anterior != null) pdfCacheBytes -= anterior.length;
+            pdfCacheBytes += pdf.length;
+            Iterator<Map.Entry<String, byte[]>> entradas = pdfCache.entrySet().iterator();
+            while (pdfCacheBytes > MAX_PDF_CACHE_BYTES && entradas.hasNext()) {
+                Map.Entry<String, byte[]> entrada = entradas.next();
+                pdfCacheBytes -= entrada.getValue().length;
+                entradas.remove();
+            }
         }
     }
 
