@@ -9,7 +9,6 @@ import com.shsm.api.repository.DocumentoRepository;
 import com.shsm.api.repository.PersonaRepository;
 import com.shsm.api.repository.TipoDocumentoRepository;
 import com.shsm.api.service.LocalFileStorageService;
-import com.shsm.api.service.IneOcrService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -32,12 +31,78 @@ public class DocumentoController {
     private final PersonaRepository        personaRepository;
     private final TipoDocumentoRepository  tipoDocumentoRepository;
     private final LocalFileStorageService  fileStorageService;
-    private final IneOcrService            ineOcrService;
 
     private static final Set<String> TIPOS_REQUERIDOS = Set.of("INE", "CURP", "COMPROBANTE_DOM", "ACTA_NAC", "RFC");
     private static final Set<String> MIME_PERMITIDOS = Set.of(
             "image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"
     );
+
+    @PostMapping("/persona/{personaId}/ine")
+    @PreAuthorize("@acceso.puedeVerPersona(#personaId)")
+    public ResponseEntity<Map<String, Object>> subirIne(
+            @PathVariable Long personaId,
+            @RequestParam("anverso") MultipartFile anverso,
+            @RequestParam("reverso") MultipartFile reverso) throws IOException {
+
+        Persona persona = personaRepository.findById(personaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Persona", personaId));
+        TipoDocumento tipo = tipoDocumentoRepository.findByClave("INE")
+                .orElseThrow(() -> new BusinessException("Tipo de documento inválido: INE"));
+        String mimeAnverso = anverso.getContentType();
+        String mimeReverso = reverso.getContentType();
+        if (!MIME_PERMITIDOS.contains(String.valueOf(mimeAnverso).toLowerCase())
+                || !MIME_PERMITIDOS.contains(String.valueOf(mimeReverso).toLowerCase())
+                || "application/pdf".equalsIgnoreCase(mimeAnverso)
+                || "application/pdf".equalsIgnoreCase(mimeReverso)) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "El anverso y el reverso deben ser imágenes JPG, PNG o WEBP."));
+        }
+        String extensionAnverso = resolverExtension(mimeAnverso, anverso.getOriginalFilename());
+        String extensionReverso = resolverExtension(mimeReverso, reverso.getOriginalFilename());
+        String rutaAnverso = personaId + "/INE." + extensionAnverso;
+        String rutaReverso = personaId + "/INE_REVERSO." + extensionReverso;
+        String urlAnverso = fileStorageService.storeDocument(anverso.getInputStream(), rutaAnverso);
+        String urlReverso;
+        try {
+            urlReverso = fileStorageService.storeDocument(reverso.getInputStream(), rutaReverso);
+        } catch (IOException exception) {
+            fileStorageService.deleteDocument(rutaAnverso);
+            throw exception;
+        }
+
+        Documento documento = new Documento();
+        documento.setPersona(persona);
+        documento.setTipo(tipo);
+        documento.setNombreArchivo("INE." + extensionAnverso);
+        documento.setRutaAlmacenamiento(urlAnverso);
+        documento.setMimeType(mimeAnverso);
+        documento.setTamanoBytes(anverso.getSize());
+        documentoRepository.save(documento);
+
+        documentoRepository.findByPersonaIdAndActivoTrue(personaId).stream()
+                .filter(existente -> existente.getTipo().getClave().equals("INE")
+                        && !existente.getId().equals(documento.getId()))
+                .forEach(existente -> {
+                    existente.setActivo(false);
+                    documentoRepository.save(existente);
+                });
+        for (String extension : List.of("jpg", "jpeg", "png", "webp", "pdf")) {
+            if (!extension.equals(extensionAnverso)) {
+                fileStorageService.deleteDocument(personaId + "/INE." + extension);
+            }
+            if (!extension.equals(extensionReverso)) {
+                fileStorageService.deleteDocument(personaId + "/INE_REVERSO." + extension);
+            }
+        }
+
+        log.info("INE completa subida para persona {}: anverso={}, reverso={}", personaId, urlAnverso, urlReverso);
+        return ResponseEntity.ok(Map.of(
+                "clave", "INE",
+                "nombre", tipo.getNombre(),
+                "url", urlAnverso,
+                "urlReverso", urlReverso
+        ));
+    }
 
     /** Subir o reemplazar un documento para una persona. */
     @PostMapping("/persona/{personaId}")
@@ -45,8 +110,7 @@ public class DocumentoController {
     public ResponseEntity<Map<String, Object>> subir(
             @PathVariable Long personaId,
             @RequestParam String clave,
-            @RequestParam("archivo") MultipartFile archivo,
-            @RequestParam(required = false) String scanToken) throws IOException {
+            @RequestParam("archivo") MultipartFile archivo) throws IOException {
 
         Persona persona = personaRepository.findById(personaId)
                 .orElseThrow(() -> new ResourceNotFoundException("Persona", personaId));
@@ -58,12 +122,6 @@ public class DocumentoController {
         if (mime == null || !MIME_PERMITIDOS.contains(mime.toLowerCase())) {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Formato no permitido. Use JPG, PNG, WEBP o PDF."));
-        }
-
-        if ("INE".equalsIgnoreCase(clave)
-            && !ineOcrService.consumeApprovedImage(personaId, scanToken, archivo)) {
-            return ResponseEntity.unprocessableEntity()
-                .body(Map.of("error", "La credencial no tiene una clasificación aprobada. Vuelve a escanearla."));
         }
 
         String ext = resolverExtension(mime, archivo.getOriginalFilename());
@@ -92,6 +150,11 @@ public class DocumentoController {
         for (String e : List.of("jpg","jpeg","png","webp","pdf")) {
             if (!e.equals(ext)) {
                 fileStorageService.deleteDocument(personaId + "/" + clave.toUpperCase() + "." + e);
+            }
+        }
+        if ("INE".equalsIgnoreCase(clave)) {
+            for (String extension : List.of("jpg", "jpeg", "png", "webp")) {
+                fileStorageService.deleteDocument(personaId + "/INE_REVERSO." + extension);
             }
         }
 
@@ -207,6 +270,11 @@ public class DocumentoController {
             fileStorageService.deleteDocument(d.getRutaAlmacenamiento());
             documentoRepository.save(d);
         });
+        if ("INE".equalsIgnoreCase(clave)) {
+            for (String extension : List.of("jpg", "jpeg", "png", "webp")) {
+                fileStorageService.deleteDocument(personaId + "/INE_REVERSO." + extension);
+            }
+        }
 
         log.info("Documento {} eliminado para persona {}", clave.toUpperCase(), personaId);
         return ResponseEntity.noContent().build();
