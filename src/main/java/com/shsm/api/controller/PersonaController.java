@@ -111,4 +111,16 @@ public class PersonaController {
         String url = personaService.obtenerFotoUrlPorUsername(authentication.getName());
         return ResponseEntity.ok(Map.of("url", url != null ? url : ""));
     }
+
+    @DeleteMapping("/me/foto")
+    public ResponseEntity<Void> eliminarFoto(Authentication authentication) throws IOException {
+        String username = authentication.getName();
+        String url = personaService.obtenerFotoUrlPorUsername(username);
+        String prefix = "/profile_pictures/";
+        if (url != null && url.startsWith(prefix)) {
+            fileStorageService.deleteProfilePictureOrThrow(url.substring(prefix.length()));
+        }
+        personaService.guardarFotoUrl(username, null);
+        return ResponseEntity.noContent().build();
+    }
 }

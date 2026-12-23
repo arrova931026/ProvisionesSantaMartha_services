@@ -38,6 +38,10 @@ public class LocalFileStorageService {
         delete(profilePicturesDir, filename);
     }
 
+    public void deleteProfilePictureOrThrow(String filename) throws IOException {
+        Files.deleteIfExists(resolve(profilePicturesDir, filename));
+    }
+
     public void deleteDocument(String storedPath) {
         if (storedPath == null || storedPath.isBlank()) return;
 
