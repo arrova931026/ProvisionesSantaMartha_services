@@ -32,14 +32,33 @@ public class IneTesseractEngine {
         tesseract.setDatapath(tessdataPath);
         tesseract.setLanguage(language);
         tesseract.setOcrEngineMode(1);
-        tesseract.setPageSegMode(6);
         tesseract.setTessVariable("preserve_interword_spaces", "1");
 
+        IneOcrText blockResult = recognizeWithPageMode(tesseract, image, 6);
+        if (blockResult.words().size() >= 45 && blockResult.averageConfidence() >= 55) {
+            return blockResult;
+        }
+
+        IneOcrText sparseResult = recognizeWithPageMode(tesseract, image, 11);
+        return ocrScore(sparseResult) > ocrScore(blockResult) ? sparseResult : blockResult;
+    }
+
+    private IneOcrText recognizeWithPageMode(ITesseract tesseract, BufferedImage image, int pageSegMode)
+            throws TesseractException {
+        tesseract.setPageSegMode(pageSegMode);
         List<IneOcrWord> words = tesseract.getWords(image, ITessAPI.TessPageIteratorLevel.RIL_WORD)
                 .stream()
                 .map(this::toOcrWord)
                 .toList();
         return new IneOcrText(words);
+    }
+
+    private long ocrScore(IneOcrText result) {
+        long recognizedCharacters = result.words().stream()
+                .filter(word -> word.confidence() >= 35)
+                .mapToLong(word -> word.text().replaceAll("[^A-Za-z0-9]", "").length())
+                .sum();
+        return recognizedCharacters * result.averageConfidence();
     }
 
     private IneOcrWord toOcrWord(Word word) {
