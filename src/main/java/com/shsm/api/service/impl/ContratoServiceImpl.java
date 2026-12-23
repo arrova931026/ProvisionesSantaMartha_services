@@ -391,8 +391,8 @@ public class ContratoServiceImpl implements ContratoService {
 
     private String generarNumeroContrato() {
         String anio = String.valueOf(LocalDate.now().getYear());
-        long total = contratoRepository.count() + 1;
-        return String.format("SHSM-%s-%05d", anio, total);
+        long consecutivo = contratoRepository.siguienteNumeroContrato();
+        return String.format("SHSM-%s-%05d", anio, consecutivo);
     }
 
     private void validarEdadPersona(Persona persona) {
