@@ -10,6 +10,7 @@ import com.shsm.api.entity.PlanFunerario;
 import com.shsm.api.exception.BusinessException;
 import com.shsm.api.exception.ResourceNotFoundException;
 import com.shsm.api.repository.CatalogoArticuloRepository;
+import com.shsm.api.repository.ContratoRepository;
 import com.shsm.api.repository.PlanFunerarioRepository;
 import com.shsm.api.service.ContratoService;
 import jakarta.validation.Valid;
@@ -37,6 +38,7 @@ import java.util.Map;
 public class TarifaController {
 
     private final PlanFunerarioRepository planRepository;
+    private final ContratoRepository contratoRepository;
     private final CatalogoArticuloRepository articuloRepository;
     private final ContratoService contratoService;
 
@@ -189,6 +191,19 @@ public class TarifaController {
                 .orElseThrow(() -> new ResourceNotFoundException("PlanFunerario", id));
         plan.setActivo(false);
         planRepository.save(plan);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Elimina permanentemente planes que nunca se hayan usado en contratos. */
+    @DeleteMapping("/planes/{id}/eliminar")
+    @Transactional
+    public ResponseEntity<Void> eliminarPlan(@PathVariable Long id) {
+        PlanFunerario plan = planRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("PlanFunerario", id));
+        if (contratoRepository.existsByPlan_Id(id)) {
+            throw new BusinessException("No se puede eliminar este plan porque ya tiene contratos asociados. Puede desactivarlo para ocultarlo de nuevas contrataciones.");
+        }
+        planRepository.delete(plan);
         return ResponseEntity.noContent().build();
     }
 

@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public interface ContratoRepository extends JpaRepository<Contrato, Long> {
 
+  boolean existsByPlan_Id(Long planId);
+
     Optional<Contrato> findByNumeroContrato(String numeroContrato);
 
   @Query(value = "SELECT nextval('funeraria.contratos_numero_seq')", nativeQuery = true)
