@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "shsm-api-v1-collection",
     "name": "SHSM API – Sociedad Humanista Santa Martha",
-    "description": "API REST v1.3.0 · Spring Boot 3.4.0 · Java 21 · PostgreSQL\n\nBase URL: http://localhost:8081/api\n\n**Instrucciones:**\n1. Ejecuta **POST /auth/login**. El script de test guarda el token automáticamente en la variable de colección `access_token`.\n2. Todos los demás endpoints protegidos usan `{{access_token}}` en el header Authorization.\n3. Las carpetas siguen el orden de los controladores del proyecto.\n\n**Novedades v1.3.0:** los planes de MASCOTAS se liquidan en cuotas mensuales (`mensualidad` = total ÷ `duracionMeses`) y soportan `porcentajeExtraMascota` por mascota adicional.\n\n**Novedades v1.2.0:** beneficiarios del contrato (alta/edición/baja), PDF del contrato (descarga y envío por correo), verificación de elegibilidad, integración Mercado Pago (preferencia, confirmación y webhook), carga de documentos y video de consentimiento.",
+    "description": "API REST · Spring Boot 3.4.0 · Java 21 · PostgreSQL\n\nBase URL: http://localhost:8081/api\n\n**Instrucciones:**\n1. Ejecuta **POST /auth/login** o **POST /auth/google**. El script guarda los tokens en las variables de colección.\n2. Las peticiones protegidas heredan `{{access_token}}` como token Bearer.\n3. Al renovar se guardan ambos tokens; el refresh token anterior deja de ser válido.\n4. Selecciona los archivos requeridos y configura las variables de ID antes de ejecutar las peticiones correspondientes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -72,7 +72,27 @@
       "type": "string"
     },
     {
+      "key": "documento_clave",
+      "value": "INE",
+      "type": "string"
+    },
+    {
       "key": "reset_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "video_firma",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "whatsapp_verify_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "whatsapp_signature",
       "value": "",
       "type": "string"
     }
@@ -160,6 +180,7 @@
                   "if (pm.response.code === 200) {",
                   "    const json = pm.response.json();",
                   "    pm.collectionVariables.set('access_token', json.accessToken);",
+                  "    pm.collectionVariables.set('refresh_token', json.refreshToken);",
                   "    pm.test('Token renovado correctamente', () => {",
                   "        pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
                   "    });",
@@ -198,12 +219,13 @@
                 "refresh"
               ]
             },
-            "description": "Renueva el `accessToken` usando el `refreshToken`. **Público.**"
+            "description": "**Público.** Renueva ambos tokens; el refresh token anterior queda invalidado. El script guarda los nuevos valores."
           }
         },
         {
           "name": "Logout",
           "request": {
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [
               {
@@ -230,7 +252,7 @@
                 "logout"
               ]
             },
-            "description": "Invalida el `refreshToken`. **Requiere token.** Respuesta: `204 No Content`."
+            "description": "**Público.** Invalida el `refreshToken` enviado en el body. Respuesta: `204 No Content`."
           }
         },
         {
@@ -485,7 +507,7 @@
     },
     {
       "name": "03 – Planes Funerarios",
-      "description": "CRUD de planes funerarios. GET es público; POST, PUT y DELETE requieren rol ADMIN.",
+      "description": "CRUD de planes funerarios. GET requiere autenticación; POST, PUT, PATCH y DELETE requieren rol ADMIN.",
       "item": [
         {
           "name": "GET Planes (lista)",
@@ -500,7 +522,7 @@
                 "planes"
               ]
             },
-            "description": "**Público.** Lista todos los planes activos."
+            "description": "**Autenticado.** Lista todos los planes activos."
           }
         },
         {
@@ -517,7 +539,7 @@
                 "1"
               ]
             },
-            "description": "**Público.** Reemplaza `1` por el ID del plan."
+            "description": "**Autenticado.** Reemplaza `1` por el ID del plan."
           }
         },
         {
@@ -810,6 +832,18 @@
             },
             "description": "**Autenticado.** Devuelve la URL de la foto de perfil del usuario autenticado. Respuesta: `{ \"url\": \"/profile_pictures/CURP.jpg\" }`. Si no tiene foto, `url` es cadena vacía."
           }
+        },
+        {
+          "name": "DELETE Eliminar Foto de Perfil",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/personas/me/foto",
+              "host": ["{{base_url}}"],
+              "path": ["personas", "me", "foto"]
+            },
+            "description": "**Autenticado.** Elimina la foto de perfil del usuario autenticado. Respuesta: `204 No Content`."
+          }
         }
       ]
     },
@@ -894,6 +928,22 @@
               "path": ["contratos", "{{contrato_id}}", "beneficiarios"]
             },
             "description": "**Autenticado.** Lista los beneficiarios registrados en el contrato. Reemplaza `{{contrato_id}}` por el ID del contrato."
+          }
+        },
+        {
+          "name": "POST Subir Foto de Beneficiario Mascota",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "foto", "type": "file", "description": "Imagen JPG, JPEG o PNG." }]
+            },
+            "url": {
+              "raw": "{{base_url}}/contratos/{{contrato_id}}/beneficiarios/foto",
+              "host": ["{{base_url}}"],
+              "path": ["contratos", "{{contrato_id}}", "beneficiarios", "foto"]
+            },
+            "description": "**Autenticado.** Requiere acceso al contrato. Sube la foto y devuelve `{ \"url\": \"...\" }` para usarla en `fotoUrl` del beneficiario."
           }
         },
         {
@@ -1059,6 +1109,20 @@
               "path": ["contratos", "{{contrato_id}}", "pdf"]
             },
             "description": "**Autenticado.** Descarga el PDF del contrato (`Content-Type: application/pdf`). En Postman usa *Send and Download* para guardarlo."
+          }
+        },
+        {
+          "name": "GET Descargar Video de Consentimiento",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/contratos/{{contrato_id}}/video-consentimiento?firma={{video_firma}}",
+              "host": ["{{base_url}}"],
+              "path": ["contratos", "{{contrato_id}}", "video-consentimiento"],
+              "query": [{ "key": "firma", "value": "{{video_firma}}", "description": "Firma incluida en el enlace generado para el contrato." }]
+            },
+            "description": "**Público con firma.** Descarga el video de consentimiento mediante el enlace firmado del contrato. Responde `404` si la firma no es válida o no existe el video."
           }
         },
         {
@@ -1317,6 +1381,36 @@
       "description": "Notificaciones del usuario autenticado. El sistema las genera internamente.",
       "item": [
         {
+          "name": "GET Preferencia de WhatsApp",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/notificaciones/whatsapp-preferencia",
+              "host": ["{{base_url}}"],
+              "path": ["notificaciones", "whatsapp-preferencia"]
+            },
+            "description": "**Autenticado.** Consulta la preferencia del usuario. Respuesta: `{ \"habilitada\": true }`."
+          }
+        },
+        {
+          "name": "PUT Preferencia de WhatsApp",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"habilitada\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/notificaciones/whatsapp-preferencia",
+              "host": ["{{base_url}}"],
+              "path": ["notificaciones", "whatsapp-preferencia"]
+            },
+            "description": "**Autenticado.** Actualiza la preferencia de WhatsApp. Respuesta: `{ \"habilitada\": true }`."
+          }
+        },
+        {
           "name": "GET Notificaciones",
           "request": {
             "method": "GET",
@@ -1391,9 +1485,74 @@
       ]
     },
     {
+      "name": "08.5 – Webhooks de WhatsApp",
+      "description": "Endpoints públicos utilizados por Meta para verificar el webhook y entregar eventos. Requieren la configuración de WhatsApp del servidor.",
+      "item": [
+        {
+          "name": "GET Verificar Webhook de WhatsApp",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{whatsapp_verify_token}}&hub.challenge=12345",
+              "host": ["{{base_url}}"],
+              "path": ["webhooks", "whatsapp"],
+              "query": [
+                { "key": "hub.mode", "value": "subscribe" },
+                { "key": "hub.verify_token", "value": "{{whatsapp_verify_token}}" },
+                { "key": "hub.challenge", "value": "12345" }
+              ]
+            },
+            "description": "**Público.** Requiere el token de verificación configurado en el servidor. Devuelve el challenge como texto; `403` si no coincide y `503` si no está configurado."
+          }
+        },
+        {
+          "name": "POST Recibir Evento de WhatsApp",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Hub-Signature-256", "value": "{{whatsapp_signature}}", "description": "Firma válida de Meta para el body enviado." }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"whatsapp_business_account\",\n  \"entry\": []\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/webhooks/whatsapp",
+              "host": ["{{base_url}}"],
+              "path": ["webhooks", "whatsapp"]
+            },
+            "description": "**Público.** Meta envía el evento y su firma. Devuelve `200` al aceptar, `401` si la firma es inválida y `503` si el secreto no está configurado."
+          }
+        }
+      ]
+    },
+    {
       "name": "09 – Documentos",
       "description": "Carga y consulta de documentos de identidad de una persona (INE, CURP, comprobante de domicilio, acta de nacimiento, RFC) y video de consentimiento. Formatos permitidos: JPG, PNG, WEBP, PDF. Requieren token.",
       "item": [
+        {
+          "name": "POST Subir INE Completa",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "anverso", "type": "file", "description": "Frente de la INE: JPG, PNG o WEBP." },
+                { "key": "reverso", "type": "file", "description": "Reverso de la INE: JPG, PNG o WEBP." }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/documentos/persona/{{persona_id}}/ine",
+              "host": ["{{base_url}}"],
+              "path": ["documentos", "persona", "{{persona_id}}", "ine"]
+            },
+            "description": "**Autenticado.** Requiere acceso a la persona y ambos archivos. Respuesta: `{ \"clave\", \"nombre\", \"url\", \"urlReverso\" }`."
+          }
+        },
         {
           "name": "POST Subir Documento",
           "request": {
@@ -1473,11 +1632,11 @@
           "request": {
             "method": "DELETE",
             "url": {
-              "raw": "{{base_url}}/documentos/persona/{{persona_id}}/clave/INE",
+              "raw": "{{base_url}}/documentos/persona/{{persona_id}}/clave/{{documento_clave}}",
               "host": ["{{base_url}}"],
-              "path": ["documentos", "persona", "{{persona_id}}", "clave", "INE"]
+              "path": ["documentos", "persona", "{{persona_id}}", "clave", "{{documento_clave}}"]
             },
-            "description": "**Autenticado.** Desactiva y borra el archivo de todos los documentos activos de ese tipo para la persona. Reemplaza `INE` por la clave deseada. Respuesta: `204 No Content`."
+            "description": "**Autenticado.** Desactiva y borra el archivo de todos los documentos activos del tipo indicado en `{{documento_clave}}`. Respuesta: `204 No Content`."
           }
         }
       ]
@@ -1531,8 +1690,24 @@
     },
     {
       "name": "11 – OCR – Extracción de Documentos",
-      "description": "Extracción de datos de identidad mediante Google Gemini. Envía imágenes de INE y/o documentos fiscales.",
+      "description": "Escaneo de INE asociado a una persona y extracción de datos de documentos mediante Google Gemini.",
       "item": [
+        {
+          "name": "POST Escanear Anverso de INE",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "ineFrente", "type": "file", "description": "Imagen del anverso de la INE." }]
+            },
+            "url": {
+              "raw": "{{base_url}}/ocr/personas/{{persona_id}}/ine/scan",
+              "host": ["{{base_url}}"],
+              "path": ["ocr", "personas", "{{persona_id}}", "ine", "scan"]
+            },
+            "description": "**Autenticado.** Requiere acceso a la persona. Devuelve estado, datos extraídos, confianza por campo, advertencias y `scanToken` cuando corresponda."
+          }
+        },
         {
           "name": "POST Procesar Documentos OCR",
           "request": {
