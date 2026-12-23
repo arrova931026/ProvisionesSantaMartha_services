@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -35,6 +37,15 @@ public class UsuarioController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> eliminarPermanentemente(@PathVariable Long id) {
         usuarioService.eliminarPermanentemente(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/con-registros")
+    @PreAuthorize("hasAnyRole('ADMIN', 'AGENTE')")
+    public ResponseEntity<Void> eliminarConRegistros(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        usuarioService.eliminarConRegistros(id, userDetails.getUsername());
         return ResponseEntity.noContent().build();
     }
 }

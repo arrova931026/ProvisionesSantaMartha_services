@@ -762,6 +762,30 @@ testRunner.testCase.testSuite.project.setPropertyValue(
   <div class="endpoint">
     <div class="endpoint-header">
       <span class="method DELETE">DELETE</span>
+      <span class="endpoint-path">/usuarios/{id}/con-registros</span>
+      <span class="endpoint-desc">Eliminar permanentemente un cliente y sus registros asociados</span>
+    </div>
+    <div class="endpoint-body">
+      <p><span class="tag tag-admin">ADMIN</span> <span class="tag tag-agente">AGENTE</span> &nbsp; Parámetro de ruta: <code>id</code> (Long) · Sin body</p>
+      <p style="margin-top:6px">Elimina permanentemente la cuenta de cliente y sus registros asociados. Rechaza la eliminación de la cuenta de la sesión actual. Respuesta exitosa: <strong>204 No Content</strong></p>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="endpoint-header">
+      <span class="method DELETE">DELETE</span>
+      <span class="endpoint-path">/panel/clientes/{personaId}</span>
+      <span class="endpoint-desc">Eliminar un cliente del panel</span>
+    </div>
+    <div class="endpoint-body">
+      <p><span class="tag tag-admin">ADMIN</span> <span class="tag tag-agente">AGENTE</span> &nbsp; Parámetro de ruta: <code>personaId</code> (Long) · Sin body</p>
+      <p style="margin-top:6px">Elimina la cuenta y registros asociados si existe una cuenta de cliente; de lo contrario, marca a la persona como inactiva y conserva su historial. No permite eliminar a la persona de la sesión actual. Respuesta: <strong>204 No Content</strong></p>
+    </div>
+  </div>
+
+  <div class="endpoint">
+    <div class="endpoint-header">
+      <span class="method DELETE">DELETE</span>
       <span class="endpoint-path">/usuarios/{id}/baja</span>
       <span class="endpoint-desc">Dar de baja (desactivar) un usuario</span>
     </div>

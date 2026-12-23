@@ -12,10 +12,14 @@ import com.shsm.api.repository.ContratoRepository;
 import com.shsm.api.repository.PagoRepository;
 import com.shsm.api.repository.PersonaRepository;
 import com.shsm.api.repository.ServicioFunerarioRepository;
+import com.shsm.api.repository.UsuarioRepository;
 import com.shsm.api.service.ContratoService;
+import com.shsm.api.service.UsuarioService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +33,11 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Estadísticas del Panel Administrativo (ADMIN y AGENTE).
@@ -46,7 +54,9 @@ public class PanelController {
     private final ServicioFunerarioRepository servicioRepository;
     private final PersonaRepository personaRepository;
     private final BeneficiarioRepository beneficiarioRepository;
+    private final UsuarioRepository usuarioRepository;
     private final ContratoService contratoService;
+    private final UsuarioService usuarioService;
 
     /** Indicadores del dashboard: ingresos del mes, contratos activos, pagos pendientes y renovaciones. */
     @GetMapping("/dashboard")
@@ -99,17 +109,30 @@ public class PanelController {
 
     /**
      * Lista clientes (personas activas) con conteo de contratos activos y
-     * disponibilidad de beneficiarios. Búsqueda opcional por nombre/correo.
+     * disponibilidad de beneficiarios, excluyendo la persona de la sesión actual.
      */
     @GetMapping("/clientes")
     public ResponseEntity<List<ClienteResumenResponse>> clientes(
-            @RequestParam(required = false) String q) {
+            @RequestParam(required = false) String q,
+            @AuthenticationPrincipal UserDetails userDetails) {
 
         List<Persona> personas = (q != null && !q.isBlank())
                 ? personaRepository.buscar(q, org.springframework.data.domain.Pageable.unpaged()).getContent()
                 : personaRepository.findAll().stream()
                         .filter(p -> p.getDeletedAt() == null && Boolean.TRUE.equals(p.getActivo()))
                         .toList();
+        Long personaSesionId = usuarioRepository.findByUsername(userDetails.getUsername())
+                .map(usuario -> usuario.getPersona().getId())
+                .orElseThrow(() -> new IllegalStateException("No se encontró el usuario de la sesión actual."));
+        personas = personas.stream()
+                .filter(persona -> !Objects.equals(persona.getId(), personaSesionId))
+                .toList();
+
+        List<Long> personaIds = new ArrayList<>();
+        for (Persona persona : personas) personaIds.add(persona.getId());
+        Map<Long, Long> usuariosPorPersona = personaIds.isEmpty() ? Map.of()
+            : usuarioRepository.buscarIdsClientesPorPersona(personaIds)
+            .stream().collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1], (primero, otro) -> primero));
 
         List<ClienteResumenResponse> resumen = personas.stream().map(p -> {
             List<Contrato> vigentes = contratoRepository.findVigentesByPersonaId(p.getId());
@@ -122,11 +145,19 @@ public class PanelController {
             String nombreCompleto = (p.getNombre() + " " + p.getApPaterno()
                     + (p.getApMaterno() != null ? " " + p.getApMaterno() : "")).trim();
             return ClienteResumenResponse.of(
-                    p.getId(), nombreCompleto, p.getCorreo(),
+                    p.getId(), usuariosPorPersona.get(p.getId()), nombreCompleto, p.getCorreo(),
                     vigentes.size(), registrados, permitidos);
         }).toList();
 
         return ResponseEntity.ok(resumen);
+    }
+
+    @DeleteMapping("/clientes/{personaId}")
+    public ResponseEntity<Void> eliminarCliente(
+            @PathVariable Long personaId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        usuarioService.eliminarCliente(personaId, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
     }
 
     /** Contratos vigentes de un cliente (para el modal de eliminación). */

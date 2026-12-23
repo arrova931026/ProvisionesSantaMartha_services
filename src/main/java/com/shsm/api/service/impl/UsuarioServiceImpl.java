@@ -7,6 +7,7 @@ import com.shsm.api.exception.BusinessException;
 import com.shsm.api.exception.ResourceNotFoundException;
 import com.shsm.api.repository.AuditoriaRepository;
 import com.shsm.api.repository.DocumentoRepository;
+import com.shsm.api.repository.EliminacionUsuarioRepository;
 import com.shsm.api.repository.PagoRepository;
 import com.shsm.api.repository.PersonaRepository;
 import com.shsm.api.repository.TokenSesionRepository;
@@ -22,7 +23,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +38,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final PagoRepository pagoRepository;
     private final AuditoriaRepository auditoriaRepository;
     private final LocalFileStorageService fileStorageService;
+    private final EliminacionUsuarioRepository eliminacionUsuarioRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -54,7 +58,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
 
         // Invalidar todos los tokens activos del usuario
-        tokenSesionRepository.deleteById(id);
+        tokenSesionRepository.revocarRefreshesDeUsuario(id);
 
         OffsetDateTime ahora = OffsetDateTime.now();
 
@@ -115,5 +119,85 @@ public class UsuarioServiceImpl implements UsuarioService {
                 }
             }
         });
+    }
+
+    @Override
+    @Transactional
+    public void eliminarConRegistros(Long id, String usernameSolicitante) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));
+        if (!"CLIENTE".equals(usuario.getRol().getClave())) {
+            throw new BusinessException("Solo se pueden eliminar cuentas de clientes desde el panel.");
+        }
+        if (usernameSolicitante.equals(usuario.getUsername())) {
+            throw new BusinessException("No se puede eliminar la cuenta de la sesión actual.");
+        }
+        Persona persona = usuario.getPersona();
+        Long personaId = persona.getId();
+        if (usuarioRepository.existsByPersonaIdAndIdNot(personaId, id)) {
+            throw new BusinessException("La persona tiene otra cuenta asociada. No se pueden eliminar sus datos.");
+        }
+
+        List<String> rutas = new ArrayList<>(eliminacionUsuarioRepository.rutasRelacionadas(personaId));
+        for (String extension : List.of("jpg", "jpeg", "png", "webp")) {
+            rutas.add("/docs/" + personaId + "/INE_REVERSO." + extension);
+        }
+        for (String extension : List.of("webm", "mp4", "ogv")) {
+            rutas.add("/docs/" + personaId + "/VIDEO_CONSENT." + extension);
+        }
+        String fotoUrl = persona.getFotoUrl();
+        eliminacionUsuarioRepository.eliminarDependencias(id, personaId);
+        List<String> rutasSinReferencias = rutas.stream()
+                .filter(ruta -> ruta != null && ruta.startsWith("/docs/"))
+                .distinct()
+                .filter(ruta -> !eliminacionUsuarioRepository.rutaEnUso(ruta))
+                .toList();
+        boolean eliminarFoto = fotoUrl != null && fotoUrl.startsWith("/profile_pictures/")
+                && !eliminacionUsuarioRepository.fotoEnUso(fotoUrl, personaId);
+        usuarioRepository.delete(usuario);
+        usuarioRepository.flush();
+        personaRepository.delete(persona);
+        personaRepository.flush();
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                rutasSinReferencias.forEach(fileStorageService::deleteDocument);
+                if (eliminarFoto && fotoUrl != null) {
+                    fileStorageService.deleteProfilePicture(fotoUrl.substring("/profile_pictures/".length()));
+                }
+            }
+        });
+    }
+
+    @Override
+    @Transactional
+    public void eliminarCliente(Long personaId, String usernameSolicitante) {
+        Long personaSesionId = usuarioRepository.findByUsername(usernameSolicitante)
+                .map(usuario -> usuario.getPersona().getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No se encontró el usuario de la sesión actual."));
+        if (Objects.equals(personaId, personaSesionId)) {
+            throw new BusinessException("No se puede eliminar la cuenta de la sesión actual.");
+        }
+
+        Persona persona = personaRepository.findById(personaId)
+                .orElseThrow(() -> new ResourceNotFoundException("Persona", personaId));
+        if (persona.getDeletedAt() != null || !Boolean.TRUE.equals(persona.getActivo())) {
+            throw new BusinessException("El cliente ya no está activo.");
+        }
+
+        Usuario usuario = usuarioRepository.findByPersonaId(personaId).orElse(null);
+        if (usuario != null) {
+            if (!"CLIENTE".equals(usuario.getRol().getClave())) {
+                throw new BusinessException("Solo se pueden eliminar clientes desde el panel.");
+            }
+            eliminarConRegistros(usuario.getId(), usernameSolicitante);
+            return;
+        }
+
+        persona.setDeletedAt(OffsetDateTime.now());
+        persona.setActivo(false);
+        personaRepository.save(persona);
     }
 }

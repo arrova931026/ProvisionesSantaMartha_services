@@ -8,12 +8,17 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByUsername(String username);
 
     Optional<Usuario> findByPersonaId(Long personaId);
+
+    @Query("SELECT u.persona.id, u.id FROM Usuario u WHERE u.persona.id IN :personaIds AND u.rol.clave = 'CLIENTE' AND u.deletedAt IS NULL AND u.activo = true")
+    List<Object[]> buscarIdsClientesPorPersona(@Param("personaIds") Collection<Long> personaIds);
 
     boolean existsByUsername(String username);
   boolean existsByPersonaIdAndIdNot(Long personaId, Long id);

@@ -1675,6 +1675,18 @@
           }
         },
         {
+          "name": "DELETE Eliminar Usuario y Registros Asociados",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/usuarios/{{usuario_id}}/con-registros",
+              "host": ["{{base_url}}"],
+              "path": ["usuarios", "{{usuario_id}}", "con-registros"]
+            },
+            "description": "**ADMIN / AGENTE. Operación irreversible.** Elimina físicamente la cuenta de cliente, persona, contratos propios, pagos, beneficiarios, documentos y servicios asociados. También elimina sus vínculos y servicios como beneficiario de otros contratos; las cuentas y contratos de terceros se conservan. Se rechaza si la persona tiene otra cuenta o es la persona de la sesión actual. Respuesta: `204 No Content`."
+          }
+        },
+        {
           "name": "DELETE Dar de Baja Usuario",
           "request": {
             "method": "DELETE",
@@ -1770,7 +1782,7 @@
                 { "key": "q", "value": "", "description": "Búsqueda por nombre o correo (opcional)" }
               ]
             },
-            "description": "**ADMIN / AGENTE.** Resumen de clientes para las tablas del panel.\n\nRespuesta 200:\n```json\n[\n  {\n    \"personaId\": 5,\n    \"nombre\": \"Juan García López\",\n    \"correo\": \"juan@example.com\",\n    \"contratosActivos\": 2,\n    \"beneficiariosRegistrados\": 3,\n    \"beneficiariosPermitidos\": 4,\n    \"beneficiariosDisponibles\": 1\n  }\n]\n```"
+            "description": "**ADMIN / AGENTE.** Resumen de clientes para las tablas del panel. `usuarioId` es null si la persona no tiene una cuenta de cliente activa.\n\nRespuesta 200:\n```json\n[\n  {\n    \"personaId\": 5,\n    \"usuarioId\": 8,\n    \"nombre\": \"Juan García López\",\n    \"correo\": \"juan@example.com\",\n    \"contratosActivos\": 2,\n    \"beneficiariosRegistrados\": 3,\n    \"beneficiariosPermitidos\": 4,\n    \"beneficiariosDisponibles\": 1\n  }\n]\n```"
           }
         },
         {
@@ -1783,6 +1795,18 @@
               "path": ["panel", "clientes", "{{persona_id}}", "contratos"]
             },
             "description": "**ADMIN / AGENTE.** Lista los contratos vigentes de un cliente. Se usa en el modal de eliminación del panel."
+          }
+        },
+        {
+          "name": "DELETE Eliminar Cliente (panel)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/panel/clientes/{{persona_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["panel", "clientes", "{{persona_id}}"]
+            },
+            "description": "**ADMIN / AGENTE.** Elimina una cuenta de cliente y sus registros asociados; si la persona no tiene cuenta, la marca como inactiva y conserva su historial. No permite eliminar la persona de la sesión actual. Respuesta: `204 No Content`."
           }
         },
         {
