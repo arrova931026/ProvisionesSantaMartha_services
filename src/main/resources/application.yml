@@ -1,13 +1,11 @@
 spring:
+  profiles:
+    default: postgres
   servlet:
     multipart:
       max-file-size: 30MB
       max-request-size: 35MB
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: FunerariaHikariPool
       maximum-pool-size: 10
@@ -23,8 +21,6 @@ spring:
     open-in-view: false
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
-        default_schema: funeraria
         format_sql: true
         jdbc:
           time_zone: UTC

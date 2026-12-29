@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:mariadb://svgt424.serverneubox.com.mx:3306/socied33_previfam
+    username: socied33_previfam
+    password: "DWV=G*C285N=vSWf"
+    driver-class-name: org.mariadb.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect
+
+app:
+  database:
+    next-contract-number-sql: "SELECT NEXT VALUE FOR contratos_numero_seq"

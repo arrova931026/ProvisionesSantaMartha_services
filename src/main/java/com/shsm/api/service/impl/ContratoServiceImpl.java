@@ -16,6 +16,7 @@ import com.shsm.api.exception.ResourceNotFoundException;
 import com.shsm.api.repository.*;
 import com.shsm.api.service.ContratoService;
 import com.shsm.api.service.CalendarioCuotas;
+import com.shsm.api.service.ContratoNumeroGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +47,7 @@ public class ContratoServiceImpl implements ContratoService {
     private final BeneficiarioRepository beneficiarioRepository;
     private final ParentescoRepository parentescoRepository;
     private final NotificacionRepository notificacionRepository;
+    private final ContratoNumeroGenerator contratoNumeroGenerator;
 
     @Override
     @Transactional(readOnly = true)
@@ -391,7 +393,7 @@ public class ContratoServiceImpl implements ContratoService {
 
     private String generarNumeroContrato() {
         String anio = String.valueOf(LocalDate.now().getYear());
-        long consecutivo = contratoRepository.siguienteNumeroContrato();
+        long consecutivo = contratoNumeroGenerator.siguiente();
         return String.format("SHSM-%s-%05d", anio, consecutivo);
     }
 

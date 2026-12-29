@@ -13,10 +13,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.zip.ZipInputStream;
 
@@ -81,6 +83,27 @@ class DocxContratoServiceTest {
         assertThat(texto.substring(inicioBloqueTitular)).contains("ANA PEREZ LOPEZ");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"MUTUALISTA", "HUMANOS", "MASCOTAS", "MUTUALISTA_MASCOTAS"})
+    void insertaQrCuandoExisteVideoConsentimiento(String tipoPlan) throws Exception {
+        Contrato contrato = MutualistaMascotasFixtures.contrato();
+        contrato.getPlan().setTipoPlan(tipoPlan);
+        contrato.setMascota(null);
+        when(contratos.findById(contrato.getId())).thenReturn(Optional.of(contrato));
+        when(storage.findVideoConsent(contrato.getPersona().getId()))
+                .thenReturn(Optional.of(Path.of("VIDEO_CONSENT.webm")));
+        if ("MUTUALISTA".equals(tipoPlan)) {
+            when(beneficiarios.findByContratoIdAndActivoTrue(contrato.getId())).thenReturn(java.util.List.of());
+        }
+        ReflectionTestUtils.setField(service, "publicApiUrl", "https://api.example.test/api");
+        ReflectionTestUtils.setField(service, "secret", "test-secret");
+
+        byte[] docx = service.generar(contrato.getId());
+
+        assertThat(contieneEntrada(docx, "word/media/qr_video.png")).isTrue();
+        assertThat(documentXml(docx)).contains("name=\"QR video consentimiento\"");
+    }
+
     private static String documentXml(byte[] docx) throws IOException {
         String documento = "";
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(docx))) {
@@ -91,5 +114,16 @@ class DocxContratoServiceTest {
             if (entry != null) documento = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
         }
         return documento;
+    }
+
+    private static boolean contieneEntrada(byte[] docx, String nombre) throws IOException {
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(docx))) {
+            var entrada = zip.getNextEntry();
+            while (entrada != null) {
+                if (nombre.equals(entrada.getName())) return true;
+                entrada = zip.getNextEntry();
+            }
+        }
+        return false;
     }
 }

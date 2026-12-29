@@ -21,9 +21,9 @@ public class EliminacionUsuarioRepository {
                     (SELECT id FROM funeraria.contratos WHERE persona_id = :personaId)
                 """, params, String.class));
         rutas.addAll(jdbc.queryForList("""
-                                SELECT mascota_foto_url FROM funeraria.beneficiarios
-                                WHERE mascota_foto_url LIKE CONCAT('/docs/', contrato_id, '/beneficiarios/mascota-%')
-                                    AND (persona_id = :personaId OR contrato_id IN
+                SELECT mascota_foto_url FROM funeraria.beneficiarios
+                WHERE mascota_foto_url LIKE CONCAT('/docs/', contrato_id, '/beneficiarios/mascota-%')
+                    AND (persona_id = :personaId OR contrato_id IN
                     (SELECT id FROM funeraria.contratos WHERE persona_id = :personaId))
                 """, params, String.class));
         rutas.addAll(jdbc.queryForList("""
@@ -52,19 +52,19 @@ public class EliminacionUsuarioRepository {
             + "(CONCAT('cobro-', cp.id, '-proximo'), CONCAT('cobro-', cp.id, '-vencido'))))";
 
         jdbc.update("DELETE FROM funeraria.auditoria WHERE usuario_id = :usuarioId"
-                + " OR (LOWER(tabla) = 'usuarios' AND registro_id = :usuarioId)"
-                + " OR (LOWER(tabla) = 'personas' AND registro_id = :personaId)"
-                + " OR (LOWER(tabla) = 'contratos' AND registro_id IN (" + contratos + "))"
-                + " OR (LOWER(tabla) = 'beneficiarios' AND registro_id IN (" + beneficiarios + "))"
-                + " OR (LOWER(tabla) = 'servicios_funerarios' AND registro_id IN (" + servicios + "))"
-                + " OR (LOWER(tabla) = 'pagos' AND registro_id IN (" + pagos + "))"
-                + " OR (LOWER(tabla) = 'cobros_programados' AND registro_id IN (" + cobros + "))"
-                + " OR (LOWER(tabla) = 'documentos' AND registro_id IN (" + documentos + "))"
-                + " OR (LOWER(tabla) = 'empleados' AND registro_id IN (" + empleados + "))"
-                + " OR (LOWER(tabla) = 'recibos' AND registro_id IN (" + recibos + "))"
-                + " OR (LOWER(tabla) = 'detalle_servicio' AND registro_id IN (" + detalles + "))"
-                + " OR (LOWER(tabla) = 'tokens_sesion' AND registro_id IN (SELECT id FROM funeraria.tokens_sesion WHERE usuario_id = :usuarioId))"
-                + " OR (LOWER(tabla) = 'notificaciones' AND registro_id IN (" + notificaciones + "))", params);
+                    + " OR (LOWER(tabla) = 'usuarios' AND registro_id = :usuarioId)"
+                    + " OR (LOWER(tabla) = 'personas' AND registro_id = :personaId)"
+                    + " OR (LOWER(tabla) = 'contratos' AND registro_id IN (" + contratos + "))"
+                    + " OR (LOWER(tabla) = 'beneficiarios' AND registro_id IN (" + beneficiarios + "))"
+                    + " OR (LOWER(tabla) = 'servicios_funerarios' AND registro_id IN (" + servicios + "))"
+                    + " OR (LOWER(tabla) = 'pagos' AND registro_id IN (" + pagos + "))"
+                    + " OR (LOWER(tabla) = 'cobros_programados' AND registro_id IN (" + cobros + "))"
+                    + " OR (LOWER(tabla) = 'documentos' AND registro_id IN (" + documentos + "))"
+                    + " OR (LOWER(tabla) = 'empleados' AND registro_id IN (" + empleados + "))"
+                    + " OR (LOWER(tabla) = 'recibos' AND registro_id IN (" + recibos + "))"
+                    + " OR (LOWER(tabla) = 'detalle_servicio' AND registro_id IN (" + detalles + "))"
+                    + " OR (LOWER(tabla) = 'tokens_sesion' AND registro_id IN (SELECT id FROM funeraria.tokens_sesion WHERE usuario_id = :usuarioId))"
+                    + " OR (LOWER(tabla) = 'notificaciones' AND registro_id IN (" + notificaciones + "))", params);
             jdbc.update("DELETE FROM funeraria.notificaciones WHERE id IN (" + notificaciones + ")", params);
         jdbc.update("DELETE FROM funeraria.detalle_servicio WHERE servicio_id IN (" + servicios + ")", params);
         jdbc.update("DELETE FROM funeraria.servicios_funerarios WHERE id IN (" + servicios + ")", params);

@@ -16,9 +16,6 @@ public interface ContratoRepository extends JpaRepository<Contrato, Long> {
 
     Optional<Contrato> findByNumeroContrato(String numeroContrato);
 
-  @Query(value = "SELECT nextval('funeraria.contratos_numero_seq')", nativeQuery = true)
-  long siguienteNumeroContrato();
-
     List<Contrato> findByPersonaIdAndActivoTrue(Long personaId);
 
     @Query("""

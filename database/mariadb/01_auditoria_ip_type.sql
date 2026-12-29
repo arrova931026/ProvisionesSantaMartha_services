@@ -1,0 +1,2 @@
+ALTER TABLE auditoria
+    MODIFY COLUMN ip_origen VARCHAR(45) NULL;
