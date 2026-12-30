@@ -14,7 +14,7 @@ public interface IneScanApprovalRepository extends JpaRepository<IneScanApproval
     @Modifying
     @Transactional
     @Query(value = """
-            UPDATE funeraria.ine_scan_approvals
+            UPDATE ine_scan_approvals
             SET consumed_at = :now
             WHERE token_hash = :tokenHash
               AND persona_id = :personaId
@@ -29,7 +29,7 @@ public interface IneScanApprovalRepository extends JpaRepository<IneScanApproval
 
     @Modifying
     @Transactional
-    @Query(value = "DELETE FROM funeraria.ine_scan_approvals WHERE expires_at <= :now OR consumed_at IS NOT NULL",
+    @Query(value = "DELETE FROM ine_scan_approvals WHERE expires_at <= :now OR consumed_at IS NOT NULL",
             nativeQuery = true)
     int deleteExpiredOrConsumed(@Param("now") Instant now);
 }

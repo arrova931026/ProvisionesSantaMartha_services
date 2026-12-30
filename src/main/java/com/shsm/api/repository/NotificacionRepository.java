@@ -20,20 +20,20 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
         @Modifying
         @Transactional
         @Query(value = """
-                        DELETE FROM funeraria.notificaciones n
-                        WHERE n.usuario_id = :usuarioId
-                            AND n.tipo IN ('PAGO_PROXIMO', 'PAGO_VENCIDO')
+                        DELETE FROM notificaciones
+                        WHERE usuario_id = :usuarioId
+                            AND tipo IN ('PAGO_PROXIMO', 'PAGO_VENCIDO')
                             AND NOT EXISTS (
                                     SELECT 1
-                                    FROM funeraria.usuarios u
-                                    JOIN funeraria.contratos c ON c.persona_id = u.persona_id
-                                    JOIN funeraria.estados_contrato ec ON ec.id = c.estado_id
-                                    JOIN funeraria.cobros_programados cp ON cp.contrato_id = c.id
-                                    WHERE u.id = n.usuario_id
+                                    FROM usuarios u
+                                    JOIN contratos c ON c.persona_id = u.persona_id
+                                    JOIN estados_contrato ec ON ec.id = c.estado_id
+                                    JOIN cobros_programados cp ON cp.contrato_id = c.id
+                                    WHERE u.id = usuario_id
                                         AND c.activo = TRUE
                                         AND c.deleted_at IS NULL
                                         AND ec.clave = 'VIGENTE'
-                                        AND n.referencia_externa IN (
+                                        AND referencia_externa IN (
                                                 CONCAT('cobro-', cp.id, '-proximo'),
                                                 CONCAT('cobro-', cp.id, '-vencido')
                                         )
@@ -44,7 +44,7 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
         @Modifying
         @Transactional
         @Query(value = """
-                        DELETE FROM funeraria.notificaciones
+                        DELETE FROM notificaciones
                         WHERE tipo IN ('PAGO_PROXIMO', 'PAGO_VENCIDO')
                             AND referencia_externa LIKE CONCAT('cobro-', :contratoId, '-%')
                         """, nativeQuery = true)
