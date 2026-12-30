@@ -8,7 +8,7 @@ spring:
   datasource:
     hikari:
       pool-name: FunerariaHikariPool
-      maximum-pool-size: 10
+      maximum-pool-size: 4
       minimum-idle: 2
       connection-timeout: 30000
       idle-timeout: 600000
@@ -55,6 +55,10 @@ server:
   port: ${PORT}
   servlet:
     context-path: /api
+  tomcat:
+    threads:
+      min-spare: 5
+      max: 30
 
 app:
   jwt:

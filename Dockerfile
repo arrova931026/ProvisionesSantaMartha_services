@@ -1,3 +1,5 @@
+ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:ActiveProcessorCount=2 -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -Xss256k"
+
 # ── Stage 1: Build con Maven ─────────────────────────────────────────────────
 FROM maven:3.9-amazoncorretto-21 AS build
 WORKDIR /app
