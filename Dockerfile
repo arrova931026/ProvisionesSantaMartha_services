@@ -1,5 +1,3 @@
-ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:ActiveProcessorCount=2 -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -Xss256k"
-
 # ── Stage 1: Build con Maven ─────────────────────────────────────────────────
 FROM maven:3.9-amazoncorretto-21 AS build
 WORKDIR /app
@@ -14,6 +12,8 @@ RUN mvn package -DskipTests -q
 # ── Stage 2: Runtime ligero ───────────────────────────────────────────────────
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
+
+ENV JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:ActiveProcessorCount=2 -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -Xss256k"
 
 # Runtime nativo para Tess4J/Tesseract, español y conversión DOCX a PDF.
 RUN apt-get update \
