@@ -29,16 +29,38 @@ class LocalFileStorageServiceTest {
 
         assertEquals("/profile_pictures/CURP.jpg", storage.storeProfilePicture(
                 new ByteArrayInputStream(profileBytes), "CURP.jpg"));
-        assertEquals("/docs/42/INE.pdf", storage.storeDocument(
-                new ByteArrayInputStream(documentBytes), "42/INE.pdf"));
+        assertEquals("/docs/42/RFC.pdf", storage.storeDocument(
+            new ByteArrayInputStream(documentBytes), "42/RFC.pdf"));
         assertArrayEquals(profileBytes, Files.readAllBytes(profiles.resolve("CURP.jpg")));
-        assertArrayEquals(documentBytes, Files.readAllBytes(docs.resolve("42/INE.pdf")));
+        assertArrayEquals(profileBytes, storage.loadProfilePicture("CURP.jpg"));
+        assertArrayEquals(documentBytes, Files.readAllBytes(docs.resolve("42/RFC.pdf")));
 
         storage.deleteProfilePicture("CURP.jpg");
-        storage.deleteDocument("/docs/42/INE.pdf");
+        storage.deleteDocument("/docs/42/RFC.pdf");
 
         assertFalse(Files.exists(profiles.resolve("CURP.jpg")));
-        assertFalse(Files.exists(docs.resolve("42/INE.pdf")));
+        assertFalse(Files.exists(docs.resolve("42/RFC.pdf")));
+    }
+
+    @Test
+    void neverStoresIneDocumentsLocallyWhenFtpIsNotConfigured() {
+        Path docs = tempDir.resolve("docs");
+        LocalFileStorageService storage = new LocalFileStorageService(tempDir.resolve("profiles").toString(), docs.toString());
+
+        assertThrows(IOException.class, () -> storage.storeDocument(
+                new ByteArrayInputStream(new byte[]{1}), "42/INE.jpg"));
+        assertFalse(Files.exists(docs.resolve("42/INE.jpg")));
+    }
+
+    @Test
+    void neverStoresConsentVideosLocallyWhenFtpIsNotConfigured() {
+        Path docs = tempDir.resolve("docs");
+        LocalFileStorageService storage = new LocalFileStorageService(tempDir.resolve("profiles").toString(), docs.toString());
+
+        assertThrows(IOException.class, () -> storage.storeDocument(
+                new ByteArrayInputStream(new byte[]{1}), "42/VIDEO_CONSENT.webm"));
+        assertFalse(Files.exists(docs.resolve("42/VIDEO_CONSENT.webm")));
+        assertTrue(storage.findVideoConsent(42L).isEmpty());
     }
 
     @Test
@@ -50,6 +72,8 @@ class LocalFileStorageServiceTest {
         storage.storeProfilePicture(new ByteArrayInputStream(new byte[]{9}), "CURP.jpg");
 
         assertArrayEquals(new byte[]{9}, Files.readAllBytes(profiles.resolve("CURP.jpg")));
+            assertThrows(IllegalArgumentException.class,
+                () -> storage.loadProfilePicture("../outside.jpg"));
         assertThrows(IllegalArgumentException.class,
                 () -> storage.storeDocument(new ByteArrayInputStream(new byte[]{1}), "../../outside.pdf"));
         assertTrue(Files.exists(profiles.resolve("CURP.jpg")));

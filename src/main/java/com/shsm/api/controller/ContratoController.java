@@ -24,10 +24,7 @@ import java.util.UUID;
 import com.shsm.api.repository.ContratoRepository;
 import com.shsm.api.service.LocalFileStorageService;
 import com.shsm.api.service.impl.DocxContratoService;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -148,7 +145,7 @@ public class ContratoController {
 
     /** Descarga pública (vía QR) del video de consentimiento; protegida con firma HMAC. */
     @GetMapping("/{id}/video-consentimiento")
-    public ResponseEntity<Resource> descargarVideo(@PathVariable Long id, @RequestParam String firma) {
+    public ResponseEntity<byte[]> descargarVideo(@PathVariable Long id, @RequestParam String firma) throws IOException {
         Long personaId = contratoRepository.findById(id)
                 .filter(ct -> ct.getDeletedAt() == null)
                 .map(ct -> ct.getPersona().getId())
@@ -161,16 +158,14 @@ public class ContratoController {
         String nombre = video.getFileName().toString();
         String tipo = nombre.endsWith(".mp4") ? "video/mp4"
                 : nombre.endsWith(".ogv") ? "video/ogg" : "video/webm";
-        try {
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType(tipo))
-                    .contentLength(Files.size(video))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                            .filename("Consentimiento_" + id + nombre.substring(nombre.lastIndexOf('.'))).build().toString())
-                    .body(new FileSystemResource(video));
-        } catch (java.io.IOException e) {
-            return ResponseEntity.notFound().build();
-        }
+        byte[] contenido = storageService.loadVideoConsent(personaId, nombre);
+        if (contenido == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(tipo))
+            .contentLength(contenido.length)
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                .filename("Consentimiento_" + id + nombre.substring(nombre.lastIndexOf('.'))).build().toString())
+            .body(contenido);
     }
 
     /** Envía el PDF del contrato por correo al titular. */

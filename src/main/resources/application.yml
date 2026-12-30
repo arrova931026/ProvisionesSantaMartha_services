@@ -68,6 +68,15 @@ app:
   cors:
     allowed-origins: "${CORS_ORIGINS:http://localhost:4200,http://127.0.0.1:4200,http://192.168.0.104:4200,https://sociedadhumanistasantamartha.com}"
   profile-pictures-dir: ${PROFILE_PICTURES_DIR:profile_pictures}
+  profile-pictures:
+    storage: ${PROFILE_PICTURES_STORAGE:local}
+    ftp:
+      host: ${FTP_HOST:}
+      port: ${FTP_PORT:21}
+      username: ${FTP_USERNAME:}
+      password: ${FTP_PASSWORD:}
+      directory: ${FTP_DIRECTORY:/previfamdocs}
+      tls-enabled: ${FTP_TLS_ENABLED:true}
   docs-dir: ${DOCS_DIR:docs}
   frontend-url: ${FRONTEND_URL}
   public-api-url: ${PUBLIC_API_URL:}

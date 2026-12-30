@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/personas")
@@ -92,17 +92,24 @@ public class PersonaController {
         }
 
         String ext = original.endsWith(".png") ? "png" : "jpg";
+        String username = authentication.getName();
+        String fotoAnterior = personaService.obtenerFotoUrlPorUsername(username);
+        String filename = UUID.randomUUID() + "." + ext;
+        String url = fileStorageService.storeProfilePicture(file.getInputStream(), filename);
 
-        // Eliminar foto previa (ambas extensiones posibles)
-        for (String e : List.of("jpg", "png")) {
-            fileStorageService.deleteProfilePicture(curp + "." + e);
-        }
-
-        String url = fileStorageService.storeProfilePicture(file.getInputStream(), curp + "." + ext);
-
-        personaService.guardarFotoUrl(authentication.getName(), url);
+        personaService.guardarFotoUrl(username, url);
+        eliminarFotoAnterior(fotoAnterior, url);
 
         return ResponseEntity.ok(Map.of("url", url));
+    }
+
+    private void eliminarFotoAnterior(String fotoAnterior, String fotoActual) {
+        String prefix = "/profile_pictures/";
+        if (fotoAnterior == null || !fotoAnterior.startsWith(prefix) || fotoAnterior.equals(fotoActual)) return;
+        String filename = fotoAnterior.substring(prefix.length());
+        int queryIndex = filename.indexOf('?');
+        if (queryIndex >= 0) filename = filename.substring(0, queryIndex);
+        fileStorageService.deleteProfilePicture(filename);
     }
 
     /** Devuelve la URL de la foto de perfil del usuario autenticado */

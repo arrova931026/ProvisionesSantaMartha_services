@@ -56,4 +56,18 @@ class DocumentoControllerIneApprovalTest {
         verify(storage).storeDocument(any(), eq("7/INE.jpg"));
         verify(storage).storeDocument(any(), eq("7/INE_REVERSO.jpg"));
     }
+
+    @Test
+    void almacenaVideoConsentimientoEnRutaDePersona() throws Exception {
+        when(personas.existsById(7L)).thenReturn(true);
+        when(storage.storeDocument(any(), eq("7/VIDEO_CONSENT.webm")))
+                .thenReturn("/docs/7/VIDEO_CONSENT.webm");
+        MockMultipartFile video = new MockMultipartFile(
+                "video", "consentimiento.webm", "video/webm", new byte[]{1, 2, 3});
+
+        var response = controller.subirVideoConsentimiento(7L, video);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(storage).storeDocument(any(), eq("7/VIDEO_CONSENT.webm"));
+    }
 }
