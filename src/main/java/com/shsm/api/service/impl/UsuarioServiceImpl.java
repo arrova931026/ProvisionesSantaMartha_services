@@ -78,6 +78,20 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     @Transactional
+    public void darDeBajaAgente(Long id, String usernameSolicitante) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));
+        if (!"AGENTE".equals(usuario.getRol().getClave())) {
+            throw new BusinessException("Solo se pueden dar de baja cuentas de agentes desde el panel.");
+        }
+        if (usernameSolicitante.equals(usuario.getUsername())) {
+            throw new BusinessException("No se puede dar de baja la cuenta de la sesión actual.");
+        }
+        darDeBaja(id);
+    }
+
+    @Override
+    @Transactional
     public void eliminarPermanentemente(Long id) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));

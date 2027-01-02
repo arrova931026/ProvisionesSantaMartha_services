@@ -128,6 +128,44 @@ class UsuarioEliminacionIntegralTest {
         verify(tokens, never()).deleteById(34L);
     }
 
+    @Test
+    void bajaAgenteRevocaTokensYConservaLaPersona() {
+        Persona persona = persona();
+        Usuario agente = usuario(persona, "AGENTE");
+        when(usuarios.findById(34L)).thenReturn(Optional.of(agente));
+
+        servicio.darDeBajaAgente(34L, "admin");
+
+        verify(tokens).revocarRefreshesDeUsuario(34L);
+        verify(usuarios).save(agente);
+        verify(personas).save(persona);
+        org.junit.jupiter.api.Assertions.assertFalse(agente.getActivo());
+        org.junit.jupiter.api.Assertions.assertNotNull(agente.getDeletedAt());
+    }
+
+    @Test
+    void rechazaDarDeBajaUsuariosQueNoSonAgentes() {
+        Usuario cliente = usuario(persona(), "CLIENTE");
+        when(usuarios.findById(34L)).thenReturn(Optional.of(cliente));
+
+        assertThrows(BusinessException.class, () -> servicio.darDeBajaAgente(34L, "admin"));
+
+        verify(tokens, never()).revocarRefreshesDeUsuario(34L);
+        verify(usuarios, never()).save(cliente);
+    }
+
+    @Test
+    void rechazaDarDeBajaAlAgenteDeLaSesionActual() {
+        Usuario agente = usuario(persona(), "AGENTE");
+        agente.setUsername("agente");
+        when(usuarios.findById(34L)).thenReturn(Optional.of(agente));
+
+        assertThrows(BusinessException.class, () -> servicio.darDeBajaAgente(34L, "agente"));
+
+        verify(tokens, never()).revocarRefreshesDeUsuario(34L);
+        verify(usuarios, never()).save(agente);
+    }
+
     private Persona persona() {
         Persona persona = new Persona();
         persona.setId(12L);

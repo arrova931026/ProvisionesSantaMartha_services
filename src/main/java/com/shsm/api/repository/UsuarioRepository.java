@@ -20,6 +20,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query("SELECT u.persona.id, u.id FROM Usuario u WHERE u.persona.id IN :personaIds AND u.rol.clave = 'CLIENTE' AND u.deletedAt IS NULL AND u.activo = true")
     List<Object[]> buscarIdsClientesPorPersona(@Param("personaIds") Collection<Long> personaIds);
 
+    @Query("SELECT u.persona.id FROM Usuario u WHERE u.persona.id IN :personaIds AND u.rol.clave <> 'CLIENTE'")
+    List<Long> buscarPersonaIdsConRolNoCliente(@Param("personaIds") Collection<Long> personaIds);
+
     boolean existsByUsername(String username);
   boolean existsByPersonaIdAndIdNot(Long personaId, Long id);
 
@@ -46,4 +49,22 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
               )
             """)
     Page<Usuario> buscarActivos(@Param("q") String q, Pageable pageable);
+
+    @Query("""
+            SELECT u FROM Usuario u
+            JOIN FETCH u.persona p
+            JOIN FETCH u.rol r
+            WHERE u.activo = true
+              AND u.deletedAt IS NULL
+              AND r.clave = 'AGENTE'
+              AND (
+                :q IS NULL OR :q = ''
+                OR LOWER(u.username)  LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(p.nombre)    LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(p.apPaterno) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(p.correo)    LIKE LOWER(CONCAT('%', :q, '%'))
+              )
+            ORDER BY p.apPaterno, p.nombre
+            """)
+    List<Usuario> buscarAgentesActivos(@Param("q") String q);
 }

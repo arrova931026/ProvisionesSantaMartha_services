@@ -3,6 +3,7 @@ package com.shsm.api.controller;
 import com.shsm.api.dto.panel.ClienteResumenResponse;
 import com.shsm.api.entity.Persona;
 import com.shsm.api.entity.Usuario;
+import com.shsm.api.entity.catalog.Role;
 import com.shsm.api.repository.BeneficiarioRepository;
 import com.shsm.api.repository.CobroProgramadoRepository;
 import com.shsm.api.repository.ContratoRepository;
@@ -38,6 +39,10 @@ class PanelControllerClientesTest {
         sinCuenta.setId(13L);
         sinCuenta.setNombre("Persona");
         sinCuenta.setApPaterno("Prueba");
+        Persona agente = new Persona();
+        agente.setId(14L);
+        agente.setNombre("Agente");
+        agente.setApPaterno("Prueba");
         Persona personaSesion = new Persona();
         personaSesion.setId(11L);
         personaSesion.setActivo(true);
@@ -46,7 +51,8 @@ class PanelControllerClientesTest {
         when(usuarios.findByUsername("admin")).thenReturn(Optional.of(usuarioSesion));
         conCuenta.setActivo(true);
         sinCuenta.setActivo(true);
-        when(personas.findAll()).thenReturn(List.of(personaSesion, conCuenta, sinCuenta));
+        when(personas.findAll()).thenReturn(List.of(personaSesion, conCuenta, sinCuenta, agente));
+        when(usuarios.buscarPersonaIdsConRolNoCliente(List.of(12L, 13L, 14L))).thenReturn(List.of(14L));
         when(usuarios.buscarIdsClientesPorPersona(List.of(12L, 13L)))
                 .thenReturn(List.<Object[]>of(new Object[]{12L, 34L}));
         when(contratos.findVigentesByPersonaId(12L)).thenReturn(List.of());

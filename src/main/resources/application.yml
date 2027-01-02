@@ -42,8 +42,10 @@ spring:
         smtp:
           auth: true
           starttls:
+            enable: false
+            required: false
+          ssl:
             enable: true
-            required: true
 
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN}

@@ -1,11 +1,13 @@
 package com.shsm.api.controller;
 
 import com.shsm.api.dto.contrato.ContratoResponse;
+import com.shsm.api.dto.panel.AgenteResumenResponse;
 import com.shsm.api.dto.panel.ClienteResumenResponse;
 import com.shsm.api.dto.panel.PanelDashboardResponse;
 import com.shsm.api.dto.panel.PanelFinanzasResponse;
 import com.shsm.api.entity.Contrato;
 import com.shsm.api.entity.Persona;
+import com.shsm.api.entity.Usuario;
 import com.shsm.api.repository.BeneficiarioRepository;
 import com.shsm.api.repository.CobroProgramadoRepository;
 import com.shsm.api.repository.ContratoRepository;
@@ -34,9 +36,11 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -130,6 +134,14 @@ public class PanelController {
 
         List<Long> personaIds = new ArrayList<>();
         for (Persona persona : personas) personaIds.add(persona.getId());
+        if (!personaIds.isEmpty()) {
+            Set<Long> personasNoCliente = new HashSet<>(
+                usuarioRepository.buscarPersonaIdsConRolNoCliente(personaIds));
+            personas = personas.stream()
+                .filter(persona -> !personasNoCliente.contains(persona.getId()))
+                .toList();
+            personaIds = personas.stream().map(Persona::getId).toList();
+        }
         Map<Long, Long> usuariosPorPersona = personaIds.isEmpty() ? Map.of()
             : usuarioRepository.buscarIdsClientesPorPersona(personaIds)
             .stream().collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1], (primero, otro) -> primero));
@@ -157,6 +169,31 @@ public class PanelController {
             @PathVariable Long personaId,
             @AuthenticationPrincipal UserDetails userDetails) {
         usuarioService.eliminarCliente(personaId, userDetails.getUsername());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/agentes")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<AgenteResumenResponse>> agentes(
+            @RequestParam(required = false) String q) {
+        List<AgenteResumenResponse> agentes = usuarioRepository.buscarAgentesActivos(q).stream()
+                .map(usuario -> {
+                    Persona persona = usuario.getPersona();
+                    String nombre = (persona.getNombre() + " " + persona.getApPaterno()
+                            + (persona.getApMaterno() != null ? " " + persona.getApMaterno() : "")).trim();
+                    return new AgenteResumenResponse(usuario.getId(), persona.getId(),
+                            usuario.getUsername(), nombre, persona.getCorreo());
+                })
+                .toList();
+        return ResponseEntity.ok(agentes);
+    }
+
+    @DeleteMapping("/agentes/{usuarioId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> darDeBajaAgente(
+            @PathVariable Long usuarioId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        usuarioService.darDeBajaAgente(usuarioId, userDetails.getUsername());
         return ResponseEntity.noContent().build();
     }
 
